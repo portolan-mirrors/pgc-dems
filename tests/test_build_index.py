@@ -169,6 +169,41 @@ with tempfile.TemporaryDirectory() as td:
     check((t / "D/year=2021/items.parquet").read_bytes() == (t / "B/year=2021/items.parquet").read_bytes(),
           "the untouched partition was rewritten")
 
+    # A changed cell with rows in two years, of which only 2021 changes:
+    # 2020 keeps its bytes. Then the cell loses its 2021 row, the last of
+    # that year: the year is retired as an empty partition.
+    cell40 = copy.deepcopy(base[:2])
+    cell40[1]["properties"]["pgc:valid_area_percent"] = 0.7
+    write_items(t / "upd4", cell40)
+    write_listing(t / "upd4-listing.parquet", cell40)
+    r = build(t / "upd4", t / "upd4-listing.parquet", t / "J", t / "J.json", "--by-year",
+              "--update-from", t / "D", "--cells", "n70w040")
+    check(r.returncode == 0, f"two-year cell update fails: {r.stderr[-500:]}")
+    check(json.loads((t / "J.json").read_text()).get("touched") == ["year=2021"],
+          f"two-year cell: touched {json.loads((t / 'J.json').read_text()).get('touched')}")
+    check((t / "J/year=2020/items.parquet").read_bytes() == (t / "D/year=2020/items.parquet").read_bytes(),
+          "two-year cell: the unchanged year was rewritten")
+    write_items(t / "upd5", cell40[:1])
+    write_listing(t / "upd5-listing.parquet", cell40[:1])
+    r = build(t / "upd5", t / "upd5-listing.parquet", t / "K", t / "K.json", "--by-year",
+              "--update-from", t / "J", "--cells", "n70w040")
+    check(r.returncode == 0, f"retiring update fails: {r.stderr[-500:]}")
+    k = json.loads((t / "K.json").read_text())
+    check(k.get("retired") == ["year=2021"] and "year=2021" not in k["partitions"],
+          f"retired {k.get('retired')}, partitions {sorted(k['partitions'])}")
+    check(pq.ParquetFile(t / "K/year=2021/items.parquet").metadata.num_rows == 0,
+          "the retired partition is not empty")
+    check(len(rows(t / "K")) == 4, "the retired year's row is still read")
+
+    # Overlapping or empty --update-from trees are refused.
+    r = build(t / "upd5", t / "upd5-listing.parquet", t / "K" / "sub", t / "L.json", "--by-year",
+              "--update-from", t / "K", "--cells", "n70w040")
+    check(r.returncode != 0 and "overlap" in r.stderr, "an overlapping --update-from was accepted")
+    (t / "empty-index").mkdir()
+    r = build(t / "upd5", t / "upd5-listing.parquet", t / "M", t / "M.json", "--by-year",
+              "--update-from", t / "empty-index", "--cells", "n70w040")
+    check(r.returncode != 0 and "no index files" in r.stderr, "an empty --update-from was accepted")
+
     # A new field in one changed cell: every partition is rewritten, so the
     # partitions still share one schema.
     changed3 = copy.deepcopy(changed2)
@@ -201,6 +236,13 @@ with tempfile.TemporaryDirectory() as td:
                         t / "I.json", "--by-year"], capture_output=True, text=True,
                        env={**os.environ, "PGC_MAX_MISSING_ASSETS": "1"})
     check(r.returncode != 0 and "not in the listing" in r.stderr, "too many missing assets did not fail")
+
+    # Missing files in kept rows count against the limit too.
+    r = subprocess.run([sys.executable, str(BUILD), t / "upd", t / "upd-listing.parquet", t / "N",
+                        t / "N.json", "--by-year", "--update-from", t / "G", "--cells", "n70w039"],
+                       capture_output=True, text=True, env={**os.environ, "PGC_MAX_MISSING_ASSETS": "1"})
+    check(r.returncode != 0 and "not in the listing" in r.stderr,
+          "missing files in kept rows were not counted")
 
 if failures:
     raise SystemExit(f"FAIL: {len(failures)} build_index check(s)")

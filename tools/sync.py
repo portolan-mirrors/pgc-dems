@@ -16,23 +16,31 @@ The probe also walks the top of PGC's static STAC and reports any product
 
 Rebuild, per changed collection:
 1. The cell ETags of the last sync come from the bucket
-   (<project>/<id>/sync/cells.parquet, published with the data). The cells
-   whose ETag is new or different, or that disappeared, are the changed cells.
+   (<project>/<id>/sync/cells.parquet), checked against the digest in
+   tools/upstream.json. The cells whose ETag is new or different, or that
+   disappeared, are the changed cells.
 2. tools/list_bucket.py lists only those cells' folders, and
    tools/fetch_items.py fetches only their item JSON.
-3. The published index partitions are downloaded, and tools/build_index.py
-   --update-from replaces the changed cells' rows. Untouched partitions keep
-   their published bytes.
+3. The published index partitions are downloaded, checked against
+   tools/stats.json, and tools/build_index.py --update-from replaces the
+   changed cells' rows. Partitions whose rows did not change keep their
+   published bytes; a year that lost its last row becomes an empty file.
 4. Strips: tools/build_footprints.py rebuilds the footprints and density
    overview. Mosaics: tools/make_overview.py rebuilds the overview only when
    asked with --overviews (PGC does not edit released mosaics).
 5. tools/compute_stats.py, tools/make_catalog.py and tools/render_thumbnail.py
    (when chiitiler answers on --port) regenerate the metadata.
 6. The files to upload are hard-linked into --changed-dir, for
-   tools/upload_data.py --force, and tools/upstream.json is rewritten.
+   tools/upload_data.py --force; the new cell checkpoints go to
+   --checkpoint-dir, to upload after the metadata; tools/upstream.json is
+   rewritten.
+
+--force ID rebuilds a collection from all of PGC's current item JSON,
+trusting neither the published index nor the checkpoint: the recovery for
+an in-place item edit and for a run that published but did not commit.
 
 Outputs for GitHub Actions go to $GITHUB_OUTPUT: changed (probe, true,
-false), changed_dir, and notices (new upstream products).
+false), changed_dir, checkpoint_dir, and notices (new upstream products).
 """
 from __future__ import annotations
 
@@ -50,6 +58,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
+from render_thumbnail import GATE_FAILED  # noqa: E402
 from pgc import BUCKET_URL, BY_ID, COLLECTIONS, PUBLIC, STAC_ROOT, index_file, overview_source  # noqa: E402
 
 UPSTREAM = TOOLS / "upstream.json"
@@ -174,8 +183,18 @@ def changed_cells(old: dict[str, str], now: dict[str, str]) -> list[str]:
     return sorted({k for k, v in now.items() if old.get(k) != v} | (set(old) - set(now)))
 
 
-def rebuild(cid: str, cells_now: dict[str, str], data: Path, work: Path, overviews: bool) -> list[Path]:
-    """Rebuild one collection in data/; return the files that must upload."""
+def rebuild(cid: str, cells_now: dict[str, str], data: Path, work: Path, overviews: bool,
+            forced: bool, state_digest: str | None) -> tuple[list[Path], Path]:
+    """Rebuild one collection in data/.
+
+    Returns the files to upload with the data, and the cell checkpoint, which
+    uploads last, once the data and metadata are up: a checkpoint ahead of
+    its data would hide the cells that still need rebuilding.
+
+    forced: rebuild every cell from PGC's current item JSON, trusting neither
+    the published index nor the checkpoint. It is the recovery for an edit no
+    cell catalog shows, and for a run that published but did not commit.
+    """
     c = BY_ID[cid]
     rel = f"{c['project']}/{cid}"
     stats = json.loads((TOOLS / "stats.json").read_text())["collections"][cid]
@@ -183,66 +202,90 @@ def rebuild(cid: str, cells_now: dict[str, str], data: Path, work: Path, overvie
     if w.exists():
         shutil.rmtree(w)
     w.mkdir(parents=True)
-    # 1. The published index and the cell state it was built from, checked
-    #    against the checksums recorded in git.
-    old_index = w / "old-index"
-    for key, p in stats["partitions"].items():
-        sub = index_file(key)
-        dst = old_index / sub
-        download(f"{PUBLIC}/{rel}/index/{sub}", dst)
-        if "1220" + sha256(dst) != p["file_checksum"]:
-            raise SystemExit(f"{rel}/index/{sub}: the bucket's copy does not match "
-                             "tools/stats.json; something else wrote it")
-    download(f"{PUBLIC}/{rel}/sync/cells.parquet", w / "cells-old.parquet")
-    cells_old = read_cells(w / "cells-old.parquet")
-    changed = changed_cells(cells_old, cells_now)
-    print(f"{cid}: {len(changed)} changed cells: {', '.join(changed[:20])}"
-          f"{' ...' if len(changed) > 20 else ''}")
-    # 2. List and fetch only those cells.
     from list_bucket import list_cells, write_listing
     listing = w / "listing.parquet"
-    write_listing(list_cells(c["prefix"], [x for x in changed if x in cells_now]), listing)
     items = w / "items"
     items.mkdir()
-    fetch = [x for x in changed if x in cells_now]
-    if fetch:
-        run(PY, TOOLS / "fetch_items.py", listing, items, *fetch)
-    # 3. Replace their rows.
     out_index = data / rel / "index"
-    if out_index.exists():
-        shutil.rmtree(out_index)
-    args = [PY, TOOLS / "build_index.py", items, listing, out_index, w / "index.json",
-            "--update-from", old_index, "--cells", ",".join(changed)]
+
+    def build(*extra):
+        # Only now, after every check: a refused run leaves the data as it was.
+        if out_index.exists():
+            shutil.rmtree(out_index)
+        run(*args, *extra)
+
+    args = [PY, TOOLS / "build_index.py", items, listing, out_index, w / "index.json"]
     if c["kind"] == "strips":
         args.append("--by-year")
-    run(*args)
+    if forced:
+        print(f"{cid}: forced, rebuilding all {len(cells_now)} cells")
+        write_listing(list_cells(c["prefix"], list(cells_now)), listing)
+        run(PY, TOOLS / "fetch_items.py", listing, items)
+        build()
+    else:
+        # 1. The cell state of the last sync, which must be the one git
+        #    recorded, and the published index, which must match the
+        #    checksums in tools/stats.json.
+        download(f"{PUBLIC}/{rel}/sync/cells.parquet", w / "cells-old.parquet")
+        cells_old = read_cells(w / "cells-old.parquet")
+        if state_digest is not None and digest(cells_old) != state_digest:
+            raise SystemExit(f"{rel}/sync/cells.parquet does not match tools/upstream.json: an "
+                             f"earlier run stopped part-way. Rerun with --force {cid}")
+        old_index = w / "old-index"
+        for key, p in stats["partitions"].items():
+            sub = index_file(key)
+            dst = old_index / sub
+            download(f"{PUBLIC}/{rel}/index/{sub}", dst)
+            if "1220" + sha256(dst) != p["file_checksum"]:
+                raise SystemExit(f"{rel}/index/{sub}: the bucket's copy does not match "
+                                 f"tools/stats.json: an earlier run published but did not commit, "
+                                 f"or something else wrote it. Rerun with --force {cid}")
+        changed = changed_cells(cells_old, cells_now)
+        print(f"{cid}: {len(changed)} changed cells: {', '.join(changed[:20])}"
+              f"{' ...' if len(changed) > 20 else ''}")
+        # 2. List and fetch only those cells, and 3. replace their rows.
+        fetch = [x for x in changed if x in cells_now]
+        write_listing(list_cells(c["prefix"], fetch), listing)
+        if fetch:
+            run(PY, TOOLS / "fetch_items.py", listing, items, *fetch)
+        build("--update-from", old_index, "--cells", ",".join(changed))
     summary = json.loads((w / "index.json").read_text())
-    uploads = [out_index / index_file(k)
-               for k in summary.get("touched", [])]
-    gone = set(stats["partitions"]) - set(summary["partitions"])
-    if gone:
-        # A year whose last strip went: its partition item goes from the
-        # catalog, and the stale object stays until deleted by hand.
-        print(f"notice: {cid} lost partitions {sorted(gone)}; delete them from the bucket by hand")
+    if forced:
+        parts = sorted(summary["partitions"])
+        retired = sorted(set(stats["partitions"]) - set(parts))
+        if retired:
+            import pyarrow.parquet as pq
+            template = pq.read_schema(out_index / index_file(parts[0]))
+            for k in retired:
+                (out_index / index_file(k)).parent.mkdir(parents=True, exist_ok=True)
+                pq.write_table(template.empty_table(), out_index / index_file(k))
+    else:
+        parts, retired = summary.get("touched", []), summary.get("retired", [])
+    if retired:
+        print(f"notice: {cid} retired partitions {retired}: they stay in the bucket, empty")
+    uploads = [out_index / index_file(k) for k in parts + retired]
     # 4. Derived files.
     if c["kind"] == "strips":
         run(PY, TOOLS / "build_footprints.py", out_index, data / rel, w)
         uploads += [data / rel / "footprints.pmtiles", data / rel / "overview.tif"]
     else:
         ov = data / rel / "overview.tif"
-        if overviews or not ov.exists():
-            if overviews:
-                # The system python: make_overview.py needs the GDAL bindings.
-                run("/usr/bin/python3", TOOLS / "make_overview.py",
-                    BY_ID[overview_source(c)]["vrt"], ov, w / "overview",
-                    "--zmax", "4500" if c["project"] == "rema" else "3500")
-                uploads.append(ov)
-            else:
-                download(f"{PUBLIC}/{rel}/overview.tif", ov)
-    # The cell state goes up with the data it describes.
-    write_cells(cells_now, data / rel / "sync" / "cells.parquet")
-    uploads.append(data / rel / "sync" / "cells.parquet")
-    return uploads
+        if overviews:
+            # The system python: make_overview.py needs the GDAL bindings.
+            run("/usr/bin/python3", TOOLS / "make_overview.py",
+                BY_ID[overview_source(c)]["vrt"], ov, w / "overview",
+                "--zmax", "4500" if c["project"] == "rema" else "3500")
+            uploads.append(ov)
+        elif not ov.exists():
+            download(f"{PUBLIC}/{rel}/overview.tif", ov)
+    checkpoint = w / "checkpoint" / rel / "sync" / "cells.parquet"
+    write_cells(cells_now, checkpoint)
+    return uploads, checkpoint
+
+
+def overlaps(a: Path, b: Path) -> bool:
+    a, b = a.resolve(), b.resolve()
+    return a == b or a in b.parents or b in a.parents
 
 
 def ensure_unchanged_inputs(data: Path, cid: str) -> None:
@@ -280,6 +323,9 @@ def main() -> int:
     ap.add_argument("--work-dir", type=Path, default=Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "pgc-work")
     ap.add_argument("--changed-dir", type=Path,
                     default=Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "pgc-changed")
+    ap.add_argument("--checkpoint-dir", type=Path,
+                    default=Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "pgc-checkpoint",
+                    help="the new cell state per rebuilt collection; upload it after the metadata")
     ap.add_argument("--port", type=int, default=13601)
     ap.add_argument("--state-from-listings", type=Path,
                     help="first build only: write the cell state and tools/upstream.json from the "
@@ -303,31 +349,54 @@ def main() -> int:
         print("dry run: would rebuild " + ", ".join(changed))
         output("changed", "false")
         return 0
+    for x, y in ((a.changed_dir, a.data_dir), (a.changed_dir, a.work_dir),
+                 (a.checkpoint_dir, a.data_dir), (a.checkpoint_dir, a.work_dir),
+                 (a.checkpoint_dir, a.changed_dir), (a.data_dir, a.work_dir)):
+        if overlaps(x, y):
+            raise SystemExit(f"{x} and {y} overlap: the data, work, changed and checkpoint "
+                             "directories must be separate")
     synced = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     a.work_dir.mkdir(parents=True, exist_ok=True)
-    uploads = []
+    state = json.loads(UPSTREAM.read_text())["collections"] if UPSTREAM.exists() else {}
+    uploads, checkpoints = [], []
     for cid in changed:
-        uploads += rebuild(cid, now[cid]["_cells"], a.data_dir, a.work_dir, a.overviews)
+        up, cp = rebuild(cid, now[cid]["_cells"], a.data_dir, a.work_dir, a.overviews,
+                         cid in force or cid not in state, state.get(cid, {}).get("digest"))
+        uploads += up
+        checkpoints.append(cp)
     for cid in changed:
         ensure_unchanged_inputs(a.data_dir, cid)
     run(PY, TOOLS / "compute_stats.py", a.data_dir, a.work_dir, synced, *changed)
     run(PY, TOOLS / "make_catalog.py")
     try:
         urllib.request.urlopen(f"http://localhost:{a.port}/health", timeout=5)
-        subprocess.run([PY, TOOLS / "render_thumbnail.py", a.data_dir, "--port", str(a.port), *changed])
+        up = True
     except OSError:
+        up = False
         print("chiitiler is not running: the previous thumbnails stay")
+    if up:
+        r = subprocess.run([PY, TOOLS / "render_thumbnail.py", "--port", str(a.port), a.data_dir, *changed])
+        if r.returncode == GATE_FAILED:
+            print("a thumbnail failed its blank check: the previous one stays")
+        elif r.returncode != 0:
+            raise SystemExit(f"render_thumbnail.py exited {r.returncode}")
     run(PY, TOOLS / "make_catalog.py")
     state = {"collections": {cid: {k: v for k, v in s.items() if not k.startswith("_")}
                              for cid, s in now.items()}}
     UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
-    if a.changed_dir.exists():
-        shutil.rmtree(a.changed_dir)
+    for d in (a.changed_dir, a.checkpoint_dir):
+        if d.exists():
+            shutil.rmtree(d)
     for f in uploads:
         dst = a.changed_dir / f.relative_to(a.data_dir)
         dst.parent.mkdir(parents=True, exist_ok=True)
         os.link(f, dst)
+    for cp in checkpoints:
+        dst = a.checkpoint_dir / cp.relative_to(cp.parents[3])
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(cp, dst)
     output("changed_dir", str(a.changed_dir))
+    output("checkpoint_dir", str(a.checkpoint_dir))
     output("changed", "true")
     return 0
 

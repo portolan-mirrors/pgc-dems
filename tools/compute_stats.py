@@ -31,12 +31,13 @@ SCHEMAS = ROOT / "tools" / "schemas.json"
 def simple_type(t: str) -> str:
     """A short type name for table:columns: nested types are named, not spelled out."""
     t = t.upper()
+    # The list suffix first: STRUCT(...)[] is a list of structs.
+    if t.endswith("[]"):
+        return f"list<{simple_type(t[:-2])}>"
     if t.startswith("STRUCT"):
         return "struct"
     if t.startswith("GEOMETRY"):
         return "geometry"
-    if t.endswith("[]"):
-        return f"list<{simple_type(t[:-2])}>"
     return {"VARCHAR": "string", "BIGINT": "int64", "INTEGER": "int32", "DOUBLE": "double",
             "BOOLEAN": "boolean", "TIMESTAMP WITH TIME ZONE": "timestamp with time zone"}.get(t, t.lower())
 
@@ -117,9 +118,10 @@ def measure(c: dict, data: Path, work: Path) -> dict:
                                    median("pgc:num_components")
                             FROM read_parquet('{base}/index/tiles.parquet')""").fetchone()
         st["components"] = {"min": r[0], "max": r[1], "median": r[2]}
-    r = con.execute(f"""SELECT min(published), max(published)
+    r = con.execute(f"""SELECT min(published), max(published), count(*) FILTER (WHERE "proj:code" IS NULL)
                         FROM read_parquet('{base}/index/**/*.parquet', hive_partitioning = false)""").fetchone()
     st["published"] = [r[0].strftime("%Y-%m-%d"), r[1].strftime("%Y-%m-%d")]
+    st["null_proj_code"] = r[2]
     return st
 
 

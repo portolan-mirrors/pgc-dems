@@ -22,9 +22,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pgc import (ABOUT, ACK_POLICY, ACK_SERVICES, BUCKET_URL, CITATIONS, COLLECTIONS,  # noqa: E402
+from pgc import (ABOUT, ACK_POLICY, ACK_SERVICES, BUCKET_URL, BY_ID, CITED_VERSION, COLLECTIONS,  # noqa: E402
                  CONTACT, LICENSE_URL, PRODUCTS_GUIDE, PROJECTS, PUBLIC, REMA_PAPER, REPO,
-                 S3_BASE, SLUG, STAC_API, STAC_ROOT, index_file)
+                 S3_BASE, SLUG, STAC_API, STAC_ROOT, citation, index_file)
 from columns import describe_columns  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -408,7 +408,7 @@ def make_collection(c: dict) -> dict:
             "roles": ["style", "default"] if key == default else ["style"],
             "title": title, "description": desc,
             **file_info(cdir / "styles" / f"{key}.json")}
-    cite_text, doi = CITATIONS.get((c["project"], c["kind"]), (None, None))
+    _, doi, own = citation(c)
     links = [
         {"rel": "root", "href": "../../catalog.json", "type": "application/json"},
         {"rel": "parent", "href": "../catalog.json", "type": "application/json"},
@@ -428,7 +428,7 @@ def make_collection(c: dict) -> dict:
         {"rel": "license", "href": LICENSE_URL, "type": "text/html",
          "title": "Creative Commons Attribution 4.0 International"},
     ]
-    if doi:
+    if doi and own:
         links.append({"rel": "cite-as", "href": doi, "type": "text/html",
                       "title": "Dataset citation (Harvard Dataverse)"})
     if strips:
@@ -554,14 +554,15 @@ stays current.
 The {proj['title']} collections of this catalog. Each one indexes one product of the Polar
 Geospatial Center (PGC) as STAC-GeoParquet and links the COGs in PGC's bucket.
 
-| Collection id | Index (`partition:glob`) |
+| Collection id | Index |
 |---|---|
 """ + "\n".join(f"| [`{c['id']}`]({c['id']}/AGENTS.md) | `{glob_of(c)}` |" for c in mine) + """
 
 Pick the collection, then read its AGENTS.md. Strips are dated single-pair DEMs for change over
-time; mosaics are one seamless surface per version and resolution. The newest strip version and
-the newest mosaic version supersede the older ones, which stay listed because PGC still serves
-them.
+time; mosaics are one seamless surface per version and resolution. Where a project has two strip
+releases, they cover different periods: s2s042 adds mostly recent strips and does not replace
+s2s041, so query both for a full time series. PGC still serves the older mosaic versions, so they are listed
+too.
 """)
     return cat
 
@@ -611,8 +612,8 @@ def make_root(projects: list[dict]) -> None:
     files = sum(STATS["collections"][c["id"]]["assets"]["files"] for c in COLLECTIONS)
     desc = (f"A Portolan catalog of the Polar Geospatial Center's open digital elevation models: "
             "ArcticDEM, REMA (Antarctica) and the public part of EarthDEM. It covers "
-            f"{len(COLLECTIONS)} products: 2 m time-stamped strip DEMs and seamless mosaics at 2, 10 "
-            f"and 32 m. The {n(files)} files ({tb(total)}) stay in PGC's AWS bucket. This catalog "
+            f"{len(COLLECTIONS)} collections, every one in PGC's STAC: 2 m time-stamped strip DEMs and "
+            f"seamless mosaics at 2, 10 and 32 m. The {n(files)} files ({tb(total)}) stay in PGC's AWS bucket. This catalog "
             "adds STAC-GeoParquet indexes of PGC's own STAC items, overviews, strip footprints and "
             "documentation. Read [AGENTS.md](AGENTS.md) before you query.")
     root = {
@@ -648,6 +649,99 @@ def make_root(projects: list[dict]) -> None:
     }
     write_json(CATALOG / "catalog.json", root)
     (CATALOG / "README.md").write_text(root_readme(desc))
+    (CATALOG / "AGENTS.md").write_text(root_agents())
+
+
+def root_agents() -> str:
+    rows = "\n".join(
+        f"| [`{c['id']}`]({cpath(c)}/AGENTS.md) | {c['kind']} | {c['version']} | {c['res']} | "
+        f"{n(STATS['collections'][c['id']]['rows'])} | `{glob_of(c)}` |" for c in COLLECTIONS)
+    m = BY_ID["arcticdem-mosaics-v4-1-32m"]
+    sx = BY_ID["arcticdem-strips-s2s041-2m"]
+    join = f"""WITH m AS (SELECT DISTINCT unnest("pgc:pairname_ids") AS pair
+           FROM read_parquet('{https_index(m)}')),
+     s AS (SELECT DISTINCT "pgc:pairname" AS pair
+           FROM read_parquet('{glob_of(sx)}', hive_partitioning = false))"""
+    return f"""# AGENTS.md: PGC open DEMs (ArcticDEM, REMA, EarthDEM)
+
+Guidance for agents and scripts. Every number here is measured from the published indexes by
+`tools/compute_stats.py`, and every query below runs in CI against the published files.
+
+## What this catalog holds
+
+The root is <{PUBLIC}/catalog.json>. It indexes the {len(COLLECTIONS)} collections of the Polar
+Geospatial Center's STAC (<{STAC_ROOT}>): one row per publisher STAC item, as STAC-GeoParquet.
+The DEM COGs are not copied; each row's `assets` link them in PGC's public bucket
+(`s3://pgc-opendata-dems`, us-west-2, anonymous reads, CORS open).
+
+| Collection | Kind | Version | Resolution | Rows | Index |
+|---|---|---|---|---:|---|
+{rows}
+
+Strips are dated DEMs from one stereo pair each: use them for change over time. Mosaics are one
+seamless surface per version and resolution: use them for terrain. A project's two strip releases
+cover different periods (s2s042 adds mostly recent strips), so query both for a full record.
+
+## How to read it
+
+DuckDB reads the indexes directly. Over s3, set the region; no credentials are needed:
+
+```sql
+INSTALL httpfs; LOAD httpfs;
+SET s3_region = 'us-west-2';
+SELECT count(*) AS strips, min(datetime) AS first, max(datetime) AS last
+FROM read_parquet('{glob_of(sx)}', hive_partitioning = true);
+```
+
+Each collection's AGENTS.md has a point query and a quality filter. To read an elevation, take
+`assets.dem.href` from a row and open the COG with GDAL or rasterio: it is in the project's polar
+stereographic CRS, so transform your point first.
+
+## Join keys
+
+A mosaic tile's `pgc:pairname_ids` (a list) names the stereo pairs whose strips built it; a strip's
+`pgc:pairname` names its pair. Neither side is unique: a pair yields several strip segments, and a
+pair feeds several tiles. Most pairs named by ArcticDEM mosaic v4.1 have strips in s2s041:
+
+```sql
+INSTALL httpfs; LOAD httpfs;
+SET s3_region = 'us-west-2';
+{join}
+SELECT count(*) AS mosaic_pairs, count(*) FILTER (WHERE pair IN (SELECT pair FROM s)) AS with_strips
+FROM m;
+```
+
+<!-- Most pairs named by ArcticDEM mosaic v4.1 have strips in s2s041:
+INSTALL httpfs; LOAD httpfs;
+SET s3_region = 'us-west-2';
+{join}
+SELECT count(*) FROM m HAVING count(*) FILTER (WHERE pair IN (SELECT pair FROM s)) * 2 <= count(*)
+-->
+
+No other column joins collections. Rows of different releases or resolutions are different
+products, not duplicates.
+
+## Quirks that produce silently wrong answers
+
+- Heights are metres above the WGS84 ellipsoid, not above sea level.
+- The COGs are in polar stereographic CRSs (ArcticDEM EPSG:3413, REMA EPSG:3031), and EarthDEM in
+  UTM; the index geometries are in OGC:CRS84. Sample a COG at a lon/lat only after transforming it.
+- A footprint that crosses the antimeridian is a MultiPolygon split at 180 degrees, and its `bbox`
+  spans -180 to 180: a bbox filter alone selects it everywhere along its latitude band.
+- `file:checksum` exists only for files S3 stored as one part. Most large COGs have none, and a
+  missing checksum is not a missing file.
+- Collection ids here use a hyphen where PGC's STAC API ids have a dot
+  (`arcticdem-mosaics-v4-1-2m` is PGC's `arcticdem-mosaics-v4.1-2m`). The `collection` column
+  keeps PGC's id.
+- Strip partitions are by the year of `datetime`; with `hive_partitioning = true` DuckDB adds a
+  `year` column. Mosaic indexes are one file, `index/tiles.parquet`.
+
+## Structure
+
+Assets and structural links resolve relative to the object that carries them. Strip collections
+group their year items in decade subcatalogs (`2010s/year-2015/year-2015.json`); each item's `data`
+asset is that year's partition.
+"""
 
 
 # ---------------------------------------------------------------- docs
@@ -741,6 +835,17 @@ Run on {s['date']}, it printed `{s['href']}` and `{s['value']}`: metres above th
 """
 
 
+def null_proj_note(c: dict, st: dict) -> str:
+    k = st.get("null_proj_code", 0)
+    if not k:
+        return ""
+    share = "every row" if k == st["rows"] else f"{n(k)} of the {n(st['rows'])} rows"
+    return (f"- In {share}, PGC's item gives `proj:code`, `proj:shape`, `proj:transform` and "
+            "`proj:bbox` as null. Read the CRS and grid from the COG itself there.\n"
+            f"<!-- {n(k)} rows have a null proj:code:\nSELECT count(*) FROM read_parquet('{glob_of(c)}', "
+            f"hive_partitioning = false) HAVING count(*) FILTER (WHERE \"proj:code\" IS NULL) <> {k}\n-->")
+
+
 def missing_note(st: dict) -> str:
     m = st.get("missing_assets", [])
     if not m:
@@ -756,9 +861,13 @@ def coll_readme(c: dict, coll: dict, st: dict, styles: dict) -> str:
     proj = PROJECTS[c["project"]]
     strips = c["kind"] == "strips"
     a = st["assets"]
-    cite_text, _ = CITATIONS.get((c["project"], c["kind"]), (None, None))
+    cite_text, _, own = citation(c)
     ack = proj["acknowledgement"]
     cites = f"> {cite_text}" if cite_text else ""
+    if cite_text and not own:
+        cites = (f"PGC's products guide gives no citation for {c['version']}. Its citation for "
+                 f"release {CITED_VERSION[(c['project'], c['kind'])]} is below; name {c['version']} "
+                 f"where you use it:\n\n" + cites)
     if c["project"] == "rema":
         cites += f"\n\nThe REMA paper:\n\n> {REMA_PAPER}"
     product = (f"""Each row is one strip DEM segment: a 2 m digital surface model in metres above the
@@ -854,7 +963,7 @@ Values are as PGC wrote them, plus `file:size` and `file:checksum` on each asset
 - Footprints that cross the antimeridian are split into two polygons, and their `bbox` then spans
   -180 to 180 degrees of longitude.
 {"- Alaska strips acquired from June 2022 on are not public, because of the licence of the source imagery (EOCL)." if c["project"] == "arcticdem" else ""}
-{"- Strip items carry `null` projection fields (`proj:code`, `proj:shape` and others) at item level; the real values are on the assets." if c["version"] == "s2s042" else ""}
+{null_proj_note(c, st)}
 
 {missing_note(st)}
 ## Provenance
@@ -892,12 +1001,21 @@ acknowledgement in any published work. For these DEMs:
 
 {"> " + ACK_SERVICES if ack else ""}
 
-For figures, the policy asks for: "{ATTRIBUTION}" Cite the dataset as:
+For figures, the policy asks for: "{ATTRIBUTION}" Citation:
 
 {cites}
 
 Contact for this catalog: {CONTACT}.
 """
+
+
+TIME_NOTE_STRIPS = ("- `datetime` equals `start_datetime`, the earlier image's acquisition (`end_datetime` is "
+                    "the later one's); the date in `id` can be a day earlier. "
+                    "`pgc:valid_area_matchtag_density` and `pgc:valid_area_percent` are the quality "
+                    "fields PGC recommends filtering on (over land-water edges, use only the matchtag "
+                    "density).")
+TIME_NOTE_MOSAICS = ("- `start_datetime` and `end_datetime` bound the dates of the contributing strips; "
+                     "`pgc:num_components` counts them.")
 
 
 def coll_agents(c: dict, st: dict) -> str:
@@ -934,7 +1052,7 @@ us-west-2, anonymous, CORS open).
 - `geometry` is the footprint in OGC:CRS84. `bbox` is a struct (`xmin`, `ymin`, `xmax`, `ymax`);
   filter on it to skip row groups. Antimeridian footprints are MultiPolygons with a full-width bbox.
 - `{cell}` names the PGC folder the item sits in ({'1 by 1 degree geocell of the strip centroid, named by its south-west corner' if strips else '100 by 100 km supertile'}).
-{'- `datetime` equals `start_datetime`, the earlier image's acquisition (`end_datetime` is the later one's); the date in `id` can be a day earlier. `pgc:valid_area_matchtag_density` and `pgc:valid_area_percent` are the quality fields PGC recommends filtering on (over land-water edges, use only the matchtag density).' if strips else '- `start_datetime` and `end_datetime` bound the dates of the contributing strips; `pgc:num_components` counts them.'}
+{TIME_NOTE_STRIPS if strips else TIME_NOTE_MOSAICS}
 - Heights are metres above the WGS84 ellipsoid, not sea level.
 
 {claim}
@@ -946,7 +1064,7 @@ us-west-2, anonymous, CORS open).
 ## Gotchas
 
 - The COG CRS is {PROJECTS[c['project']]['crs_name']}; transform your point before sampling.
-- `proj:*` columns describe the DEM grid in that CRS{' and are null at item level for s2s042 (read the asset-level values)' if c['version'] == 's2s042' else ''}.
+- `proj:*` columns describe the DEM grid in that CRS. {null_proj_note(c, st).removeprefix('- ')}
 - Do not walk PGC's static STAC or list the bucket to find files: the index holds every item of
   the collection as of the collection's `updated` time.
 """

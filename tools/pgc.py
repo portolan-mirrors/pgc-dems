@@ -86,6 +86,19 @@ CITATIONS = {
                              "https://doi.org/10.7910/DVN/YJAH5X, Harvard Dataverse, V1, [Date Accessed].",
                              "https://doi.org/10.7910/DVN/YJAH5X"),
 }
+# The release each citation in PGC's guide names: "Strips, Version 4.1" is
+# s2s041. The guide gives no citation for s2s042 or ArcticDEM mosaic v3.0.
+CITED_VERSION = {("arcticdem", "strips"): "s2s041", ("arcticdem", "mosaics"): "v4.1",
+                 ("rema", "strips"): "s2s041", ("rema", "mosaics"): "v2.0",
+                 ("earthdem", "strips"): "s2s041"}
+
+
+def citation(c: dict) -> tuple[str | None, str | None, bool]:
+    """(text, DOI, whether it names this collection's own release)."""
+    text, doi = CITATIONS.get((c["project"], c["kind"]), (None, None))
+    return text, doi, CITED_VERSION.get((c["project"], c["kind"])) == c["version"]
+
+
 REMA_PAPER = ("Howat, I. M., Porter, C., Smith, B. E., Noh, M.-J., and Morin, P., The Reference "
               "Elevation Model of Antarctica, The Cryosphere, 13, 665-674, "
               "https://doi.org/10.5194/tc-13-665-2019, 2019.")

@@ -35,6 +35,10 @@ index instead: it keeps every row outside the named cells, and ITEMS_DIR
 (fetched for those cells only) supplies their new rows. LISTING then needs
 only those cells' objects. A partition whose rows did not change keeps the
 published file byte for byte; SUMMARY.json lists the others as `touched`.
+A year that loses its last row is written as an empty partition with the
+same schema, so the published glob stops reading it, and is listed as
+`retired`. Struct fields are sorted, so the schema does not depend on the
+order rows arrive in.
 """
 import argparse
 import hashlib
@@ -50,6 +54,7 @@ from urllib.parse import urljoin
 import sys
 
 import duckdb
+import pyarrow as pa
 import pyarrow.parquet as pq
 import stac_geoparquet.arrow as sga
 
@@ -129,6 +134,41 @@ def old_items(index: Path, drop: set[str]):
                 yield drop_null_proj_geometry(item)
 
 
+def canonical_type(t):
+    if pa.types.is_struct(t):
+        return pa.struct(sorted((pa.field(f.name, canonical_type(f.type), f.nullable) for f in t),
+                                key=lambda f: f.name))
+    if pa.types.is_large_list(t):
+        return pa.large_list(canonical_type(t.value_type))
+    if pa.types.is_list(t):
+        return pa.list_(canonical_type(t.value_type))
+    return t
+
+
+def canonical(schema):
+    return pa.schema(sorted((pa.field(f.name, canonical_type(f.type), f.nullable) for f in schema),
+                            key=lambda f: f.name), metadata=schema.metadata)
+
+
+def same_rows(a: Path, b: Path) -> bool:
+    """Whether two partitions hold the same rows with the same schema."""
+    if str(pq.read_schema(a).remove_metadata()) != str(pq.read_schema(b).remove_metadata()):
+        return False
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial")
+    cols = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{a}')").fetchall()]
+    sel = ", ".join(f'ST_AsWKB("{c}")' if c == "geometry" else f'"{c}"' for c in cols)
+    n = con.execute(f"SELECT (SELECT count(*) FROM read_parquet('{a}')) = "
+                    f"(SELECT count(*) FROM read_parquet('{b}'))").fetchone()[0]
+    if not n:
+        return False
+    diff = con.execute(f"""SELECT count(*) FROM (
+        (SELECT {sel} FROM read_parquet('{a}') EXCEPT ALL SELECT {sel} FROM read_parquet('{b}'))
+        UNION ALL
+        (SELECT {sel} FROM read_parquet('{b}') EXCEPT ALL SELECT {sel} FROM read_parquet('{a}')))""").fetchone()[0]
+    return diff == 0
+
+
 def schemas_differ(out: Path, parts: dict) -> bool:
     """Whether the partitions under out disagree on their Arrow schema."""
     schemas = {str(pq.read_schema(out / index_file(p)).remove_metadata()) for p in parts}
@@ -156,8 +196,14 @@ def main():
     a = ap.parse_args()
     listing = load_listing(a.listing)
     drop = {c for c in a.cells.split(",") if c}
-    if a.update_from and a.update_from.resolve() == a.out.resolve():
-        raise SystemExit("--update-from must differ from OUT_DIR")
+    if a.update_from:
+        src, dst = a.update_from.resolve(), a.out.resolve()
+        if src == dst or src in dst.parents or dst in src.parents:
+            raise SystemExit("--update-from and OUT_DIR must not overlap")
+        if not any(src.glob("**/*.parquet")):
+            raise SystemExit(f"--update-from {src} holds no index files")
+        old_parts = {str(f.relative_to(src).parent) if f.parent != src else "all"
+                     for f in src.glob("**/*.parquet")}
     if a.out.exists():
         shutil.rmtree(a.out)
     a.out.mkdir(parents=True)
@@ -189,6 +235,11 @@ def main():
                 if (props.get("pgc:geocell") or props.get("pgc:supertile")) in drop:
                     touched.add(part_of(props))
                 else:
+                    # A kept row's missing files count against the same limit
+                    # as a full build's, so updates cannot pile them up.
+                    for key, asset in item["assets"].items():
+                        if asset.get("href") and asset.get("file:size") is None:
+                            missing.append(f"{item['id']}:{key}:{asset['href']} (kept)")
                     yield item
 
     with tempfile.TemporaryDirectory(dir=a.summary.parent) as td:
@@ -228,7 +279,10 @@ def main():
         files = sorted(tmp.glob("*.ndjson"))
         schema = sga.InferredSchema()
         schema.update_from_json(files)
-        arrow_schema = schema.inner
+        # Inference follows the order fields first appear in, which an update
+        # changes. Sorting every struct's fields makes the schema, and so the
+        # bytes, independent of row order.
+        arrow_schema = canonical(schema.inner)
         def write_all(keep: bool) -> dict:
             parts = {}
             for f in files:
@@ -243,7 +297,12 @@ def main():
                 else:
                     reader = sga.parse_stac_ndjson_to_arrow(f, schema=arrow_schema)
                     sga.to_parquet(reader, dst, compression="zstd")
-                    if a.update_from:
+                    if keep and old is not None and old.exists() and same_rows(old, dst):
+                        # A changed cell that left this year's rows as they
+                        # were: keep the published bytes.
+                        shutil.copyfile(old, dst)
+                        touched.discard(part)
+                    elif a.update_from:
                         touched.add(part)
                 rows = pq.ParquetFile(dst).metadata.num_rows
                 if rows != counts[part]:
@@ -261,6 +320,17 @@ def main():
             parts = write_all(keep=False)
             if schemas_differ(a.out, parts):
                 raise SystemExit("partitions disagree on their schema after a full rewrite")
+    # A year whose last row went: an empty partition with the same schema
+    # replaces the published file, so the published glob stops reading the
+    # old rows. Its catalog item goes; the empty object stays in the bucket.
+    retired = []
+    if a.update_from:
+        template = pq.read_schema(a.out / index_file(next(iter(parts))))
+        for part in sorted(old_parts - set(parts)):
+            dst = a.out / index_file(part)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            pq.write_table(template.empty_table(), dst, compression="zstd")
+            retired.append(part)
     total = sum(p["rows"] for p in parts.values())
     on_disk = duckdb.connect().execute(
         f"select count(*) from read_parquet('{a.out}/**/*.parquet', hive_partitioning = false)").fetchone()[0]
@@ -271,6 +341,7 @@ def main():
                "missing_assets": sorted(missing)}
     if a.update_from:
         summary["touched"] = sorted(touched & set(parts))
+        summary["retired"] = retired
     a.summary.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
     print(a.out, len(ids), "rows,", len(parts), "partitions")
 

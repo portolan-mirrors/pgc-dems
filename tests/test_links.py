@@ -8,7 +8,10 @@ milliseconds on a clean checkout.
 CI clones the metadata and not the bytes, because .gitignore keeps data out of
 git. Set CI_LIGHT=1 there. It exempts asset hrefs with a data suffix, and
 nothing else. Every structural link still resolves. Leave CI_LIGHT unset
-locally, where the bytes are on disk, and the gate checks every href.
+locally, where the bytes are on disk: a data href then resolves at the same
+relative path under data_dir (catalog.publish.yaml), where the uploader
+reads it. The gate also fails on a TODO(setup) placeholder left in any
+published Markdown or JSON.
 
 Run: python3 tests/test_links.py
 """
@@ -24,6 +27,9 @@ from publish import load_config  # noqa: E402
 
 config = load_config()
 BASE = ROOT / config["publish_dir"]
+# Data files live in data_dir at the same relative path as in the bucket, and
+# never inside the published directory.
+DATA = (ROOT / config["data_dir"]).resolve() if config.get("data_dir") else None
 
 errors: list[str] = []
 skipped = 0
@@ -44,6 +50,20 @@ def is_remote(href: str) -> bool:
 def is_unpublished_data(href: str) -> bool:
     """True when href points at a file kept out of git on purpose."""
     return CI_LIGHT and href.lower().endswith(DATA_SUFFIXES)
+
+
+def exists(path: Path, href: str) -> bool:
+    """Whether href, relative to path, resolves: in the catalog, or for a data
+    file, at the same place under data_dir."""
+    target = (path.parent / href).resolve()
+    if target.exists():
+        return True
+    if DATA is not None and href.lower().endswith(DATA_SUFFIXES):
+        try:
+            return (DATA / target.relative_to(BASE.resolve())).exists()
+        except ValueError:
+            return False
+    return False
 
 
 def stac_documents() -> list[Path]:
@@ -85,7 +105,8 @@ for path in documents:
             skipped += 1
             continue
         checked += 1
-        if not (path.parent / href).resolve().exists():
+        data_link = link.get("rel") == "pmtiles" and href.lower().endswith(".pmtiles")
+        if not (exists(path, href) if data_link else (path.parent / href).resolve().exists()):
             errors.append(
                 f"{rel_path}: rel:{link.get('rel')} -> {href} does not exist"
             )
@@ -98,8 +119,13 @@ for path in documents:
             skipped += 1
             continue
         checked += 1
-        if not (path.parent / href).resolve().exists():
+        if not exists(path, href):
             errors.append(f"{rel_path}: asset {key} -> {href} does not exist")
+
+# A setup placeholder left in anything published.
+for path in sorted(BASE.rglob("*")):
+    if path.is_file() and path.suffix in (".md", ".json") and "TODO(setup)" in path.read_text():
+        errors.append(f"{path.relative_to(ROOT)}: holds a TODO(setup) placeholder")
 
 if skipped:
     print(

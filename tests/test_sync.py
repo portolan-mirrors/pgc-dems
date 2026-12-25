@@ -6,8 +6,10 @@ checks cover the decision: a cell catalog's ETag is all a collection's
 digest depends on; an unchanged bucket does nothing and leaves
 tools/upstream.json alone; a changed, added or removed cell marks only its
 collection; --force marks one; an empty listing stops the run rather than
-emptying a collection; a product PGC adds is reported, never added; and
-the changed cells handed to the rebuild are the right ones.
+emptying a collection; a product PGC adds is reported, never added; the
+changed cells handed to the rebuild are the right ones; a cell checkpoint
+that disagrees with tools/upstream.json stops the rebuild; and the work
+directories may not overlap.
 
 Run: python3 tests/test_sync.py
 """
@@ -105,6 +107,28 @@ with tempfile.TemporaryDirectory() as td:
     p = Path(td) / "cells.parquet"
     sync.write_cells(new, p)
     check(sync.read_cells(p) == new, "the cell state does not round-trip")
+
+# A checkpoint that disagrees with tools/upstream.json stops the rebuild
+# before anything is built, and names the recovery.
+with tempfile.TemporaryDirectory() as td:
+    t = Path(td)
+    (t / "tools").mkdir()
+    (t / "tools" / "stats.json").write_text(json.dumps({"collections": {c0["id"]: {"partitions": {}}}}))
+    real_tools, real_download = sync.TOOLS, sync.download
+    sync.TOOLS = t / "tools"
+    sync.download = lambda url, dst: (dst.parent.mkdir(parents=True, exist_ok=True),
+                                      sync.write_cells({"a1": "zz"}, dst))
+    try:
+        sync.rebuild(c0["id"], {"a1": "e1"}, t / "data", t / "work", False, False,
+                     sync.digest({"a1": "e1"}))
+        check(False, "a checkpoint that disagrees with upstream.json was used")
+    except SystemExit as exc:
+        check("--force" in str(exc), f"a bad checkpoint stopped with {exc}")
+    finally:
+        sync.TOOLS, sync.download = real_tools, real_download
+
+check(sync.overlaps(Path("/a/b"), Path("/a/b/c")) and sync.overlaps(Path("/a/b"), Path("/a/b"))
+      and not sync.overlaps(Path("/a/b"), Path("/a/c")), "overlaps() is wrong")
 
 if failures:
     raise SystemExit(f"FAIL: {len(failures)} sync check(s)")

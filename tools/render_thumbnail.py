@@ -8,7 +8,7 @@ extent, over the Esri World Light Gray canvas. chiitiler reads no COG, so the
 overview is first copied to a temporary raster MBTiles with GDAL. It then runs
 the skill's Gate 1: a probe with no basemap must differ from a blank render
 and be at least 15% larger. Only a render that passes replaces the thumbnail;
-otherwise the previous image stays and the script exits 1. Gate 2, looking at
+otherwise the previous image stays and the script exits 3. Gate 2, looking at
 the image, stays a person's or an agent's job.
 
 Start chiitiler first (the skill's start_server.sh flags are stale):
@@ -128,6 +128,9 @@ def render(port: int, coll_dir: Path, overview: Path, size: int) -> bool:
     return True
 
 
+GATE_FAILED = 3
+
+
 def main() -> int:
     sys.path.insert(0, str(ROOT / "tools"))
     from pgc import COLLECTIONS
@@ -143,7 +146,9 @@ def main() -> int:
             continue
         rel = f"{c['project']}/{c['id']}"
         ok &= render(a.port, CATALOG / rel, a.data_dir / rel / "overview.tif", a.size)
-    return 0 if ok else 1
+    # 3, not 1: a blank render is an expected outcome (the previous image
+    # stays), which a caller tells apart from a crash or a usage error.
+    return 0 if ok else GATE_FAILED
 
 
 if __name__ == "__main__":

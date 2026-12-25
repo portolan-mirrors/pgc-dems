@@ -67,7 +67,9 @@ def main(index: Path, out: Path, work: Path) -> None:
     fgb = work / "footprints-3857.fgb"
     fgb.unlink(missing_ok=True)
     run("ogr2ogr", "-q", "-f", "FlatGeobuf", "-t_srs", "EPSG:3857",
-        "-clipsrc", "-180", str(-LAT), "180", str(LAT), "-nlt", "MULTIPOLYGON",
+        # Clipping can leave a line or a collection where a footprint touches
+        # the clip edge, and REMA footprints carry a zero z: keep any 2D type.
+        "-clipsrc", "-180", str(-LAT), "180", str(LAT), "-nlt", "GEOMETRY", "-dim", "XY",
         str(fgb), str(seq))
     # Crop to the footprints' extent, snapped outwards to the zoom-6 grid.
     ext = subprocess.run(["ogrinfo", "-so", "-al", str(fgb)], check=True, capture_output=True,

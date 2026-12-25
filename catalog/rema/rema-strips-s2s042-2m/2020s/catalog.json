@@ -32,6 +32,12 @@
       "title": "2020s agent guide"
     },
     {
+      "rel": "via",
+      "href": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/strips/s2s042/2m.json",
+      "type": "application/json",
+      "title": "PGC's rema-strips-s2s042-2m collection in its static STAC catalog"
+    },
+    {
       "rel": "item",
       "href": "./year-2020/year-2020.json",
       "type": "application/geo+json",

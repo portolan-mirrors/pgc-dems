@@ -46,6 +46,7 @@
     "datetime": null,
     "start_datetime": "2019-01-07T05:11:13Z",
     "end_datetime": "2019-12-30T14:20:10Z",
+    "updated": "2026-12-25T03:00:00Z",
     "table:row_count": 151,
     "table:primary_geometry": "geometry",
     "table:columns": [
@@ -291,6 +292,12 @@
       "rel": "collection",
       "href": "../../collection.json",
       "type": "application/json"
+    },
+    {
+      "rel": "via",
+      "href": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/strips/s2s042/2m.json",
+      "type": "application/json",
+      "title": "PGC's rema-strips-s2s042-2m collection in its static STAC catalog"
     }
   ],
   "assets": {

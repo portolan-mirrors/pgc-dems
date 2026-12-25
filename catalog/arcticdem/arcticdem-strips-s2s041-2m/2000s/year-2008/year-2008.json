@@ -46,6 +46,7 @@
     "datetime": null,
     "start_datetime": "2008-02-15T20:57:23Z",
     "end_datetime": "2008-11-12T00:32:36Z",
+    "updated": "2026-12-25T03:00:00Z",
     "table:row_count": 720,
     "table:primary_geometry": "geometry",
     "table:columns": [
@@ -301,6 +302,12 @@
       "rel": "collection",
       "href": "../../collection.json",
       "type": "application/json"
+    },
+    {
+      "rel": "via",
+      "href": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m.json",
+      "type": "application/json",
+      "title": "PGC's arcticdem-strips-s2s041-2m collection in its static STAC catalog"
     }
   ],
   "assets": {

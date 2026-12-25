@@ -11,12 +11,12 @@ Graded the local tree at 8593d35 with the published data in place; rashid 0 erro
 | Access | A | 62/62 queries ran against published URLs |
 | Visuals | B | identical sibling thumbnails; a tile seam |
 | Organization | A | project, then one collection per PGC product |
-| Maintenance | A | updated, via/canonical, contact, generated docs |
-| Concision | C | 40 doc pairs at 0.9 similarity or more |
+| Maintenance | B | decade catalogs lack via; year items lack updated (F8) |
+| Concision | C | 10 AGENTS.md and 14 README.md pairs at 0.9 similarity or more |
 
 A requirements: all met (registry waived). A+: not met (candid, experience).
 
-Findings and fixes: see [report.json](report.json) F1 to F7. Fixed in the next commits:
+Findings and fixes: see [report.json](report.json) F1 to F8. Fixed in the next commits:
 per-collection asset descriptions, description-only shared column reference, ST_Intersects in the
 regional recipe, a qualified file:size promise, collection-specific recipes, focused thumbnails
 drawn as one image source.

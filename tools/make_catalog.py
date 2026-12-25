@@ -273,6 +273,7 @@ def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
                         f"in {PROJECTS[c['project']]['crs_name']}."),
                     "datetime": None,
                     "start_datetime": p["start"], "end_datetime": p["end"],
+                    "updated": st["synced"],
                     "table:row_count": p["rows"],
                     "table:primary_geometry": "geometry",
                     "table:columns": describe_columns(c, SCHEMAS[c["id"]]),
@@ -281,6 +282,8 @@ def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
                     {"rel": "root", "href": "../../../../catalog.json", "type": "application/json"},
                     {"rel": "parent", "href": "../catalog.json", "type": "application/json"},
                     {"rel": "collection", "href": "../../collection.json", "type": "application/json"},
+                    {"rel": "via", "href": c["upstream_json"], "type": "application/json",
+                     "title": f"PGC's {c['api_id']} collection in its static STAC catalog"},
                 ],
                 "assets": {"data": {
                     "href": f"../../index/year={year}/items.parquet", "type": PARQUET,
@@ -311,6 +314,8 @@ def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
                  "title": f"{dec} README"},
                 {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
                  "title": f"{dec} agent guide"},
+                {"rel": "via", "href": c["upstream_json"], "type": "application/json",
+                 "title": f"PGC's {c['api_id']} collection in its static STAC catalog"},
                 *links,
             ],
         }

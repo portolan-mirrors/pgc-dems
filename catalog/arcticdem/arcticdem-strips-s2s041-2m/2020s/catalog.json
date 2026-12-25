@@ -1,0 +1,65 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "arcticdem-strips-s2s041-2m-2020s",
+  "title": "ArcticDEM DEM strips, version s2s041, 2m: 2020s",
+  "description": "The year partitions of the ArcticDEM DEM strips, version s2s041, 2m index for the 2020s: 197,453 strips in 5 years. Each item is one year's STAC-GeoParquet file.",
+  "updated": "2026-12-25T03:00:00Z",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "2020s README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "2020s agent guide"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2020/year-2020.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2020"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2021/year-2021.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2021"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2022/year-2022.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2022"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2023/year-2023.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2023"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2024/year-2024.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2024"
+    }
+  ]
+}

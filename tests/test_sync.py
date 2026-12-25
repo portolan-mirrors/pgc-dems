@@ -16,6 +16,7 @@ Run: python3 tests/test_sync.py
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -139,8 +140,10 @@ with tempfile.TemporaryDirectory() as td:
         (stage / "checkpoint" / "x" / "cells.parquet").write_text("x")
         real_pending, real_run = sync.PENDING, sync.run
         sync.PENDING = t / "pending.json"
+        shutil.copytree(sync.ROOT / "catalog", stage / "catalog")
         sync.PENDING.write_text(json.dumps({"data": str(stage / "data"), "checkpoint": str(stage / "checkpoint"),
-                                            "has_data": has_data, "collections": ["c"]}))
+                                            "catalog": str(stage / "catalog"), "has_data": has_data,
+                                            "collections": ["c"], "files": sync.manifest(stage)}))
         calls = []
 
         def fake_run(*cmd, **kw):
@@ -166,6 +169,30 @@ with tempfile.TemporaryDirectory() as td:
             check(ok and names == want and not sync.PENDING.exists(),
                   f"publish order {names}, marker kept {sync.PENDING.exists()}")
         sync.PENDING = real_pending
+    # A staged file gone missing after the marker: refused, nothing uploaded.
+    stage = t / "stage-tampered"
+    (stage / "data").mkdir(parents=True)
+    (stage / "data" / "a.parquet").write_text("a")
+    (stage / "data" / "b.parquet").write_text("b")
+    (stage / "checkpoint").mkdir()
+    (stage / "checkpoint" / "cells.parquet").write_text("c")
+    shutil.copytree(sync.ROOT / "catalog", stage / "catalog")
+    real_pending, real_run = sync.PENDING, sync.run
+    sync.PENDING = t / "pending.json"
+    sync.PENDING.write_text(json.dumps({"data": str(stage / "data"), "checkpoint": str(stage / "checkpoint"),
+                                        "catalog": str(stage / "catalog"), "has_data": True,
+                                        "collections": ["c"], "files": sync.manifest(stage)}))
+    (stage / "data" / "b.parquet").unlink()
+    calls = []
+    sync.run = lambda *cmd, **kw: calls.append(cmd)
+    try:
+        sync.publish_pending()
+        refused = False
+    except SystemExit:
+        refused = True
+    finally:
+        sync.run, sync.PENDING = real_run, real_pending
+    check(refused and not calls, "a generation with a missing staged file was published")
 
 check(sync.overlaps(Path("/a/b"), Path("/a/b/c")) and sync.overlaps(Path("/a/b"), Path("/a/b"))
       and not sync.overlaps(Path("/a/b"), Path("/a/c")), "overlaps() is wrong")

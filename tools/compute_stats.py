@@ -125,6 +125,12 @@ def measure(c: dict, data: Path, work: Path) -> dict:
                         FROM read_parquet('{base}/index/**/*.parquet', hive_partitioning = false)""").fetchone()
     st["published"] = [r[0].strftime("%Y-%m-%d"), r[1].strftime("%Y-%m-%d")]
     st["null_proj_code"] = r[2]
+    cols = {x[0] for x in con.execute(f"""DESCRIBE SELECT * FROM read_parquet('{base}/index/**/*.parquet',
+                                          hive_partitioning = false)""").fetchall()}
+    if "proj:epsg" in cols:
+        st["null_proj_with_epsg"] = con.execute(f"""SELECT count(*) FILTER (WHERE "proj:code" IS NULL
+                AND "proj:epsg" IS NOT NULL) FROM read_parquet('{base}/index/**/*.parquet',
+                hive_partitioning = false)""").fetchone()[0]
     return st
 
 

@@ -40,3 +40,5 @@ __pycache__/
 /.roborev/
 # tools/sync.py's marker for a staged, unpublished generation
 /.sync-pending.json
+/.sync-inprogress.json
+/.sync.lock

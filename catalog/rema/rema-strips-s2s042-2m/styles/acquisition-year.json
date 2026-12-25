@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Strip density, then strips by acquisition year",
+  "sources": {
+    "density": {
+      "type": "raster",
+      "url": "cog://https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s042-2m/overview.tif",
+      "tileSize": 256,
+      "maxzoom": 6,
+      "attribution": "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+    },
+    "strips": {
+      "type": "vector",
+      "url": "pmtiles://../footprints.pmtiles",
+      "attribution": "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+    }
+  },
+  "layers": [
+    {
+      "id": "density",
+      "type": "raster",
+      "source": "density",
+      "maxzoom": 7,
+      "paint": {
+        "raster-opacity": 0.9,
+        "raster-resampling": "nearest"
+      }
+    },
+    {
+      "id": "strips",
+      "type": "fill",
+      "source": "strips",
+      "source-layer": "strips",
+      "minzoom": 6,
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "year"
+          ],
+          "#440154",
+          2010,
+          "#fde725",
+          2014,
+          "#a0da39",
+          2018,
+          "#4ac16d",
+          2021,
+          "#1fa187",
+          2023,
+          "#277f8e",
+          2024,
+          "#365c8d",
+          2025,
+          "#46327e"
+        ],
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(0,0,0,0.4)"
+      }
+    }
+  ],
+  "metadata": {
+    "description": "Below zoom 7, the overview COG: how many strips cover each 2.4 km pixel. From zoom 6, each strip footprint is coloured by the year of its stereo pair (`year`)."
+  }
+}

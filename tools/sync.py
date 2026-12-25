@@ -47,6 +47,7 @@ anything) and notices (new upstream products).
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -68,6 +69,9 @@ from pgc import BUCKET_URL, BY_ID, COLLECTIONS, PUBLIC, STAC_ROOT, index_file, o
 UPSTREAM = TOOLS / "upstream.json"
 # Not in git (.gitignore): the checkout's one unpublished generation, if any.
 PENDING = ROOT / ".sync-pending.json"
+# Not in git: a sync that has started changing the tracked metadata.
+INPROGRESS = ROOT / ".sync-inprogress.json"
+TRACKED = ("stats.json", "schemas.json", "upstream.json")
 PY = sys.executable
 
 
@@ -333,7 +337,7 @@ def init_state(listings: Path, data: Path) -> int:
         write_cells(cells, data / c["project"] / c["id"] / "sync" / "cells.parquet")
         state["collections"][c["id"]] = {"cells": len(cells), "digest": digest(cells)}
         print(c["id"], len(cells), "cells")
-    UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+    write_atomic(UPSTREAM, json.dumps(state, indent=1, sort_keys=True) + "\n")
     return 0
 
 
@@ -353,8 +357,20 @@ def main() -> int:
     ap.add_argument("--publish-pending", action="store_true",
                     help="upload the generation the last sync staged, in order")
     a = ap.parse_args()
+    # One state-changing command per checkout at a time.
+    lock = open(ROOT / ".sync.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("another tools/sync.py holds this checkout's lock")
     if a.publish_pending:
         return publish_pending()
+    if INPROGRESS.exists():
+        raise SystemExit(f"{INPROGRESS} records an interrupted sync: restore the tracked metadata "
+                         "from the backup it names (AGENTS.md, Publishing), delete it, then sync again")
+    if PENDING.exists() and not (a.probe_only or a.dry_run):
+        raise SystemExit(f"{PENDING} records an unpublished generation: run "
+                         "tools/sync.py --publish-pending first")
     if a.state_from_listings:
         return init_state(a.state_from_listings, a.data_dir)
     force = {x for x in a.force.split(",") if x}
@@ -382,9 +398,6 @@ def main() -> int:
     # One unpublished generation per checkout. The marker, written last, says
     # a generation is complete and where it is staged; staging dirs without
     # it are an interrupted run.
-    if PENDING.exists():
-        raise SystemExit(f"{PENDING} records an unpublished generation: run "
-                         "tools/sync.py --publish-pending first")
     synced = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     a.work_dir.mkdir(parents=True, exist_ok=True)
     stage_root = Path(tempfile.mkdtemp(prefix="stage-", dir=a.work_dir))
@@ -403,25 +416,35 @@ def main() -> int:
     # published partitions against the last published generation's checksums.
     backup = Path(tempfile.mkdtemp(prefix="tracked-backup-", dir=a.work_dir))
     shutil.copytree(ROOT / "catalog", backup / "catalog")
-    for name in ("stats.json", "schemas.json", "upstream.json"):
+    for name in TRACKED:
         if (TOOLS / name).exists():
             shutil.copy2(TOOLS / name, backup / name)
+    # Written before any tracked file changes and removed only once the
+    # generation is complete or rolled back: a killed run leaves it behind.
+    write_atomic(INPROGRESS, json.dumps({"backup": str(backup), "stage": str(stage_root)}) + "\n")
     try:
         regenerate_and_stage(a, changed, synced, uploads, checkpoints, changed_dir, checkpoint_dir)
+        # A snapshot of the catalog as generated: --publish-pending refuses
+        # to publish a catalog/ that has changed since.
+        shutil.copytree(ROOT / "catalog", stage_root / "catalog")
         state = {"collections": {cid: {k: v for k, v in s.items() if not k.startswith("_")}
                                  for cid, s in now.items()}}
-        UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
-        PENDING.write_text(json.dumps({"data": str(changed_dir), "checkpoint": str(checkpoint_dir),
-                                       "has_data": bool(uploads), "collections": changed}) + "\n")
+        marker = {"data": str(changed_dir), "checkpoint": str(checkpoint_dir),
+                  "catalog": str(stage_root / "catalog"), "has_data": bool(uploads),
+                  "collections": changed, "files": manifest(stage_root)}
+        write_atomic(UPSTREAM, json.dumps(state, indent=1, sort_keys=True) + "\n")
+        write_atomic(PENDING, json.dumps(marker, indent=1) + "\n")
     except BaseException:
         shutil.rmtree(ROOT / "catalog")
         shutil.copytree(backup / "catalog", ROOT / "catalog")
-        for name in ("stats.json", "schemas.json", "upstream.json"):
+        for name in TRACKED:
             if (backup / name).exists():
                 shutil.copy2(backup / name, TOOLS / name)
+        PENDING.unlink(missing_ok=True)  # only ever this run's: none existed at the start
         shutil.rmtree(stage_root, ignore_errors=True)
-        PENDING.unlink(missing_ok=True)
+        INPROGRESS.unlink()
         raise  # the backup stays, in case the restore itself was incomplete
+    INPROGRESS.unlink()
     shutil.rmtree(backup)
     output("changed_dir", str(changed_dir))
     output("checkpoint_dir", str(checkpoint_dir))
@@ -435,25 +458,59 @@ def main() -> int:
 def publish_pending() -> int:
     """Upload the marked generation: data, then metadata, then checkpoints.
 
-    Each step runs only if the one before succeeded, and the marker goes
-    only after the last, so a failure leaves it for a retry.
+    Every staged file is checked against the marker's manifest first. Each
+    step runs only if the one before succeeded, and the marker goes only
+    after the last, so a failure leaves it for a retry.
     """
     if not PENDING.exists():
         print("nothing pending")
         return 0
     g = json.loads(PENDING.read_text())
-    for key in ("checkpoint",) + (("data",) if g["has_data"] else ()):
-        d = Path(g[key])
-        if not d.is_dir() or not any(f.is_file() for f in d.rglob("*")):
-            raise SystemExit(f"{d}: the staged {key} is missing; the generation is incomplete")
+    stage_root = Path(g["catalog"]).parent
+    have = manifest(stage_root)
+    if have != g["files"]:
+        diff = sorted(set(have.items()) ^ set(g["files"].items()))[:5]
+        raise SystemExit(f"{stage_root} no longer matches its manifest ({diff}): "
+                         "the generation is incomplete")
+    # tools/publish.py publishes catalog/ and nothing else, so catalog/ must
+    # still be the generation's catalog.
+    if manifest(ROOT / "catalog") != manifest(Path(g["catalog"])):
+        raise SystemExit("catalog/ differs from the catalog this generation was staged with: "
+                         "restore it (git checkout catalog) before publishing")
     if g["has_data"]:
         run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["data"])
     run(PY, TOOLS / "publish.py", "--confirm")
     run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["checkpoint"])
     PENDING.unlink()
-    shutil.rmtree(Path(g["checkpoint"]).parent, ignore_errors=True)
+    shutil.rmtree(stage_root, ignore_errors=True)
     print("published the pending generation of " + ", ".join(g["collections"]))
     return 0
+
+
+def manifest(root: Path) -> dict[str, str]:
+    """sha256 of every file under root, by path relative to it."""
+    out = {}
+    for f in sorted(root.rglob("*")):
+        if f.is_file():
+            h = hashlib.sha256()
+            with f.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            out[str(f.relative_to(root))] = h.hexdigest()
+    return out
+
+
+def write_atomic(path: Path, text: str) -> None:
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def regenerate_and_stage(a, changed, synced, uploads, checkpoints, changed_dir, checkpoint_dir):

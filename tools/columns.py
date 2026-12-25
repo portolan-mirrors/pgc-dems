@@ -41,6 +41,8 @@ COMMON = {
     "proj:code": "CRS of the DEM COG, for example EPSG:3413 (ArcticDEM), EPSG:3031 (REMA) or a UTM "
                  "zone (EarthDEM strips).",
     "proj:shape": "DEM raster size in pixels, rows then columns.",
+    "proj:epsg": "EPSG code of the DEM's CRS, in the older projection-extension form. Set only in "
+                 "the rows whose `proj:code` is null.",
     "proj:transform": "Affine transform of the DEM grid in its CRS.",
     "proj:centroid": "Centroid of the DEM footprint, `lat` and `lon` in degrees.",
     "proj:geometry": "Footprint of the DEM in its own CRS.",

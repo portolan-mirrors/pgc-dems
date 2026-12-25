@@ -1,0 +1,23 @@
+{
+  "version": 8,
+  "name": "Shaded relief tinted by elevation",
+  "sources": {
+    "relief": {
+      "type": "raster",
+      "url": "cog://https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-32m/overview.tif",
+      "tileSize": 256,
+      "maxzoom": 6,
+      "attribution": "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+    }
+  },
+  "layers": [
+    {
+      "id": "relief",
+      "type": "raster",
+      "source": "relief"
+    }
+  ],
+  "metadata": {
+    "description": "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above the WGS84 ellipsoid from dark blue at sea level through grey to yellow at the highest ground (a cividis-like ramp). Needs maplibre-cog-protocol for cog:// sources."
+  }
+}

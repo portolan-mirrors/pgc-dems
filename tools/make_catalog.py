@@ -850,8 +850,13 @@ def null_proj_note(c: dict, st: dict) -> str:
     if not k:
         return ""
     share = "every row" if k == st["rows"] else f"{n(k)} of the {n(st['rows'])} rows"
+    e = st.get("null_proj_with_epsg", 0)
+    epsg = ""
+    if e:
+        epsg = (f" {'All' if e == k else n(e)} of them give the CRS in the older `proj:epsg` "
+                "field instead.")
     return (f"- In {share}, PGC's item gives `proj:code`, `proj:shape`, `proj:transform` and "
-            "`proj:bbox` as null. Read the CRS and grid from the COG itself there.\n"
+            f"`proj:bbox` as null.{epsg} Read the grid from the COG itself there.\n"
             f"<!-- {n(k)} rows have all four null:\nSELECT count(*) FROM read_parquet('{glob_of(c)}', "
             f"hive_partitioning = false) HAVING count(*) FILTER (WHERE {NULL_PROJ}) <> {k}\n-->")
 

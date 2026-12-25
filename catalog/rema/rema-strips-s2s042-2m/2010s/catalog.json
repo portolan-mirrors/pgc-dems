@@ -1,0 +1,95 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "rema-strips-s2s042-2m-2010s",
+  "title": "REMA DEM strips, version s2s042, 2m: 2010s",
+  "description": "The year partitions of the REMA DEM strips, version s2s042, 2m index for the 2010s: 2,110 strips in 10 years. Each item is one year's STAC-GeoParquet file.",
+  "updated": "2026-12-25T03:00:00Z",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "2010s README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "2010s agent guide"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2010/year-2010.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2010"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2011/year-2011.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2011"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2012/year-2012.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2012"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2013/year-2013.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2013"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2014/year-2014.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2014"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2015/year-2015.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2015"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2016/year-2016.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2016"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2017/year-2017.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2017"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2018/year-2018.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2018"
+    },
+    {
+      "rel": "item",
+      "href": "./year-2019/year-2019.json",
+      "type": "application/geo+json",
+      "title": "Strips acquired in 2019"
+    }
+  ]
+}

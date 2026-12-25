@@ -1,0 +1,60 @@
+{
+  "version": 8,
+  "name": "Strip density, then strips by match-point density",
+  "sources": {
+    "density": {
+      "type": "raster",
+      "url": "cog://https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s042-2m/overview.tif",
+      "tileSize": 256,
+      "maxzoom": 6,
+      "attribution": "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+    },
+    "strips": {
+      "type": "vector",
+      "url": "pmtiles://../footprints.pmtiles",
+      "attribution": "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+    }
+  },
+  "layers": [
+    {
+      "id": "density",
+      "type": "raster",
+      "source": "density",
+      "maxzoom": 7,
+      "paint": {
+        "raster-opacity": 0.9,
+        "raster-resampling": "nearest"
+      }
+    },
+    {
+      "id": "strips",
+      "type": "fill",
+      "source": "strips",
+      "source-layer": "strips",
+      "minzoom": 6,
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "matchtag"
+          ],
+          "#d73027",
+          0.6,
+          "#fee08b",
+          0.8,
+          "#d9ef8b",
+          0.9,
+          "#91cf60",
+          0.95,
+          "#1a9850"
+        ],
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(0,0,0,0.4)"
+      }
+    }
+  ],
+  "metadata": {
+    "description": "Below zoom 7, the strip-density overview. From zoom 6, each strip is coloured by `matchtag`, the share of its valid pixels that SETSM matched rather than interpolated. PGC recommends filtering on this field for the highest quality strips."
+  }
+}

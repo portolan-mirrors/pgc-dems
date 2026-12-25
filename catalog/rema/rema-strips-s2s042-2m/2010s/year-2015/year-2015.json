@@ -1,0 +1,309 @@
+{
+  "type": "Feature",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json"
+  ],
+  "id": "year-2015",
+  "collection": "rema-strips-s2s042-2m",
+  "bbox": [
+    -177.213412,
+    -87.50646,
+    172.427803,
+    -53.977947
+  ],
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -177.213412,
+          -87.50646
+        ],
+        [
+          172.427803,
+          -87.50646
+        ],
+        [
+          172.427803,
+          -53.977947
+        ],
+        [
+          -177.213412,
+          -53.977947
+        ],
+        [
+          -177.213412,
+          -87.50646
+        ]
+      ]
+    ]
+  },
+  "properties": {
+    "title": "REMA DEM strips, version s2s042, 2m: strips acquired in 2015",
+    "description": "The index partition for 2015: 44 strip DEM segments whose stereo pair was acquired between 2015-01-03 and 2015-12-31. Each row is the publisher's STAC item and links the segment's COGs in PGC's bucket. The rows are in OGC:CRS84; the COGs are in Antarctic Polar Stereographic (EPSG:3031).",
+    "datetime": null,
+    "start_datetime": "2015-01-03T13:13:34Z",
+    "end_datetime": "2015-12-31T13:08:37Z",
+    "table:row_count": 44,
+    "table:primary_geometry": "geometry",
+    "table:columns": [
+      {
+        "name": "assets",
+        "type": "struct",
+        "description": "The segment's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`: `dem` (elevation COG, float32, nodata -9999), `mask` (bitmask COG), `matchtag` (match-point COG), `hillshade` and `hillshade_masked` (10 m hillshade COGs), `metadata` (`*_mdf.txt`) and `readme`."
+      },
+      {
+        "name": "bbox",
+        "type": "struct",
+        "description": "Bounding box of `geometry`, in degrees (`xmin`, `ymin`, `xmax`, `ymax`). It is the GeoParquet covering column, so a filter on it skips row groups. A footprint across the antimeridian has a bbox from -180 to 180."
+      },
+      {
+        "name": "collection",
+        "type": "string",
+        "description": "The publisher's collection id, the same as this collection's id."
+      },
+      {
+        "name": "geometry",
+        "type": "geometry",
+        "description": "Footprint in OGC:CRS84 longitude and latitude, as PGC wrote it. A footprint across the antimeridian is a MultiPolygon split at 180 degrees."
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "description": "The strip DEM segment id (PGC's `dem_id`): `SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_seg<n>`. Unique per row."
+      },
+      {
+        "name": "links",
+        "type": "list<struct>",
+        "description": "The publisher's links for the item, including `self` (its item JSON in PGC's bucket) and `parent` (the geocell or supertile catalog)."
+      },
+      {
+        "name": "stac_extensions",
+        "type": "list<string>",
+        "description": "Schema URLs of the extensions the item uses: PGC's projection v2.0.0 and alternate-assets v1.2.0, plus file v2.1.0, added here for `file:size` and `file:checksum`."
+      },
+      {
+        "name": "stac_version",
+        "type": "string",
+        "description": "STAC version of the publisher's item."
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "description": "STAC object type. `Feature` in every row."
+      },
+      {
+        "name": "constellation",
+        "type": "string",
+        "description": "`maxar` in every row: the source imagery is from the Maxar (now Vantor) constellation."
+      },
+      {
+        "name": "created",
+        "type": "timestamp with time zone",
+        "description": "The item's `created` time as PGC wrote it. The guide defines the DEM's creation date as the date of scenes2strips processing (strips) or the tile's creation (mosaics)."
+      },
+      {
+        "name": "datetime",
+        "type": "timestamp with time zone",
+        "description": "Equal to `start_datetime`, the earlier image's acquisition, in every row. Sets the `year` partition. The date in `id` can be a day earlier."
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "description": "PGC's one-line description of the product, the same in every row."
+      },
+      {
+        "name": "end_datetime",
+        "type": "timestamp with time zone",
+        "description": "Latest acquisition time of the pair's images, UTC."
+      },
+      {
+        "name": "gsd",
+        "type": "\"null\"",
+        "description": "Ground sample distance of the DEM in metres (PGC's `gsd`). Null in many strip items; the resolution is also in the id and the collection id."
+      },
+      {
+        "name": "instruments",
+        "type": "list<string>",
+        "description": "The Vantor sensors that collected image 1 and image 2 (PGC's `sensor1`, `sensor2`), for example `WV01`."
+      },
+      {
+        "name": "license",
+        "type": "string",
+        "description": "SPDX licence id PGC wrote in each item, `CC-BY-4.0`."
+      },
+      {
+        "name": "pgc:avg_convergence_angle",
+        "type": "double",
+        "description": "Average convergence angle in degrees of the stereo pairs merged into the segment."
+      },
+      {
+        "name": "pgc:avg_expected_height_accuracy",
+        "type": "double",
+        "description": "Average expected height accuracy in metres of the stereo pairs merged into the segment."
+      },
+      {
+        "name": "pgc:avg_sun_elevs",
+        "type": "list<double>",
+        "description": "Average sun elevation in degrees of image 1 and of image 2, over the scenes merged into the segment."
+      },
+      {
+        "name": "pgc:cloud_area_percent",
+        "type": "double",
+        "description": "Share of data pixels flagged as potential cloud, as a fraction from 0 to 1 (the guide calls it a percent)."
+      },
+      {
+        "name": "pgc:cloud_area_sqkm",
+        "type": "double",
+        "description": "Area in km² of data pixels the bitmask flags as potential cloud."
+      },
+      {
+        "name": "pgc:geocell",
+        "type": "string",
+        "description": "The 1 by 1 degree cell that contains the strip centroid, named by its south-west corner (for example `n72e129`). Also the folder in PGC's bucket."
+      },
+      {
+        "name": "pgc:image_ids",
+        "type": "list<string>",
+        "description": "Vantor catalog ids of image 1 and image 2 (PGC's `catalogid1`, `catalogid2`)."
+      },
+      {
+        "name": "pgc:is_lsf",
+        "type": "boolean",
+        "description": "Whether the strip was built from SETSM results run through SETSM's Local Surface Fitting module."
+      },
+      {
+        "name": "pgc:is_xtrack",
+        "type": "boolean",
+        "description": "Whether the pair is cross-track imagery (otherwise in-track)."
+      },
+      {
+        "name": "pgc:masked_matchtag_density",
+        "type": "double",
+        "description": "Match-point density of the DEM after masking. The guide does not define this field; compare `pgc:valid_area_matchtag_density`."
+      },
+      {
+        "name": "pgc:pairname",
+        "type": "string",
+        "description": "Identifier for the stereo pair: `<sensor>_<date>_<image 1>_<image 2>`. A pair sensor code like `W1W2` is a cross-track pair."
+      },
+      {
+        "name": "pgc:rmse",
+        "type": "double",
+        "description": "Average RMSE in metres from coregistration of all DEM scenes merged into the segment."
+      },
+      {
+        "name": "pgc:s2s_version",
+        "type": "string",
+        "description": "scenes2strips version used to process the strip DEM."
+      },
+      {
+        "name": "pgc:setsm_version",
+        "type": "string",
+        "description": "SETSM version used to build the scene DEMs."
+      },
+      {
+        "name": "pgc:stripdemid",
+        "type": "string",
+        "description": "Identifier for the stereo pair built with the given SETSM version and resolution."
+      },
+      {
+        "name": "pgc:valid_area_matchtag_density",
+        "type": "double",
+        "description": "Share of valid data pixels marked as SETSM match points (PGC's \"ratio\"). A few rows exceed 1. PGC recommends filtering for high values for the best strips."
+      },
+      {
+        "name": "pgc:valid_area_percent",
+        "type": "double",
+        "description": "Share of data pixels that are valid, as a fraction from 0 to 1. PGC recommends filtering on it over land, with the matchtag density."
+      },
+      {
+        "name": "pgc:valid_area_sqkm",
+        "type": "double",
+        "description": "Area in km² of valid data pixels: those the bitmask does not flag as potentially erroneous."
+      },
+      {
+        "name": "pgc:water_area_percent",
+        "type": "double",
+        "description": "Share of data pixels flagged as potential water, as a fraction from 0 to 1."
+      },
+      {
+        "name": "pgc:water_area_sqkm",
+        "type": "double",
+        "description": "Area in km² of data pixels the bitmask flags as potential water."
+      },
+      {
+        "name": "proj:bbox",
+        "type": "\"null\"",
+        "description": "Bounding box of the DEM in its own CRS (`proj:code`), in metres."
+      },
+      {
+        "name": "proj:centroid",
+        "type": "struct",
+        "description": "Centroid of the DEM footprint, `lat` and `lon` in degrees."
+      },
+      {
+        "name": "proj:code",
+        "type": "\"null\"",
+        "description": "CRS of the DEM COG, for example EPSG:3413 (ArcticDEM), EPSG:3031 (REMA) or a UTM zone (EarthDEM strips)."
+      },
+      {
+        "name": "proj:shape",
+        "type": "\"null\"",
+        "description": "DEM raster size in pixels, rows then columns."
+      },
+      {
+        "name": "proj:transform",
+        "type": "\"null\"",
+        "description": "Affine transform of the DEM grid in its CRS."
+      },
+      {
+        "name": "published",
+        "type": "timestamp with time zone",
+        "description": "When PGC published the item."
+      },
+      {
+        "name": "start_datetime",
+        "type": "timestamp with time zone",
+        "description": "Earliest acquisition time of the pair's images, UTC."
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "The item title PGC gives, the same as `id`."
+      }
+    ]
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "collection",
+      "href": "../../collection.json",
+      "type": "application/json"
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "../../index/year=2015/items.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "data"
+      ],
+      "title": "Strip index partition, 2015 (STAC-GeoParquet)",
+      "description": "One row per strip DEM segment acquired in 2015, with the publisher's item fields, the URLs of its files, and their sizes and (where S3 holds them as one part) MD5 checksums.",
+      "file:size": 116658,
+      "file:checksum": "122088931ed942291534ac9deb2c15ff202a66ffc1f2c70d2465578884649b3af49b"
+    }
+  }
+}

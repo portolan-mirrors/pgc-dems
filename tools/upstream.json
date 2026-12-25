@@ -1,0 +1,60 @@
+{
+ "collections": {
+  "arcticdem-mosaics-v3-0-10m": {
+   "cells": 2488,
+   "digest": "32e022e1f0a542f4f1d17fb196b59d28c87d7d67a8704e27f86c750f56941bcc"
+  },
+  "arcticdem-mosaics-v3-0-2m": {
+   "cells": 2488,
+   "digest": "4327c642cda5a674ba62f5014e7bb495fe68ab97a1d92127ffa534333b620972"
+  },
+  "arcticdem-mosaics-v3-0-32m": {
+   "cells": 2488,
+   "digest": "62c1b44797c748bfa21a0ead1ba5bfa2ffc8738c96eedcb61303e7c13bec5c3c"
+  },
+  "arcticdem-mosaics-v4-1-10m": {
+   "cells": 2485,
+   "digest": "7494949448110c2fbc2140f475bc5d8c06f84df99fd18ed62c70a0f3fc1d157a"
+  },
+  "arcticdem-mosaics-v4-1-2m": {
+   "cells": 2485,
+   "digest": "a503388584c9f0395a9f504ef1a99667855036ce24652d78519f5877246a2c52"
+  },
+  "arcticdem-mosaics-v4-1-32m": {
+   "cells": 2485,
+   "digest": "62d5aaa8b615f35e9c4559d1632ee691dc1911d6cdb55882c497492e30902386"
+  },
+  "arcticdem-strips-s2s041-2m": {
+   "cells": 6541,
+   "digest": "6b0a9ebce61f9d01a27b893599ec2943cae493b795446c7eba00f0d5110f7dc3"
+  },
+  "arcticdem-strips-s2s042-2m": {
+   "cells": 3774,
+   "digest": "773dea8fb52f582fa86bc5bcaa125c563a24451be7dd3eeeb8328fd89bb74d5f"
+  },
+  "earthdem-strips-s2s041-2m": {
+   "cells": 142,
+   "digest": "d16a81da13db494888822c69d9528955d3537e34398f5b24b54898cd0fb63b71"
+  },
+  "rema-mosaics-v2-0-10m": {
+   "cells": 1523,
+   "digest": "9e11cfa4a85f0cfae5eec013da7ab24d6ea76b5664a55827f5599c16ef0aeda7"
+  },
+  "rema-mosaics-v2-0-2m": {
+   "cells": 1523,
+   "digest": "9bdcb364d779fa7217552b15fec7ab3b36aca852d37be33ddf2154bc94098fb9"
+  },
+  "rema-mosaics-v2-0-32m": {
+   "cells": 1523,
+   "digest": "b273b86549788050321517846e91c32839d44c980ecdf9acf6f10b6251e684ac"
+  },
+  "rema-strips-s2s041-2m": {
+   "cells": 6615,
+   "digest": "fafeed004cfe80beb0336115b51af0c9280b203a07cb8754fc70940d6f39511c"
+  },
+  "rema-strips-s2s042-2m": {
+   "cells": 3949,
+   "digest": "3640d143c2c6e223997a8e57be5806876b75fe1b575b966c379c30b241baddd3"
+  }
+ }
+}

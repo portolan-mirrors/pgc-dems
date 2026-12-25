@@ -225,6 +225,9 @@ def main():
         r = inp.resolve()
         if r == out_r or out_r in r.parents or r in out_r.parents:
             raise SystemExit(f"OUT_DIR {final_out} overlaps {inp}: it is replaced wholesale")
+    if a.summary.is_dir() or a.summary.is_symlink():
+        raise SystemExit(f"SUMMARY {a.summary} is a directory or a symlink")
+    a.summary.parent.mkdir(parents=True, exist_ok=True)
     final_out.parent.mkdir(parents=True, exist_ok=True)
     # A hidden directory of this run's own: no other path is ever removed,
     # and the uploaders skip hidden paths if a failed run leaves it behind.
@@ -377,20 +380,27 @@ def build(a, final_out: Path) -> None:
         summary["touched"] = sorted(touched & set(parts))
     # Install: the summary first (to a temporary file), then swap the index
     # in, keeping the previous one until the new one is in place.
-    tmp_summary = a.summary.with_name(f".{a.summary.name}.tmp")
-    tmp_summary.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
-    previous = None
-    if final_out.exists():
-        previous = Path(tempfile.mkdtemp(prefix=f".{final_out.name}-previous-", dir=final_out.parent))
-        previous.rmdir()
-        final_out.rename(previous)
+    fd, tmp = tempfile.mkstemp(prefix=f".{a.summary.name}-", dir=a.summary.parent)
+    tmp_summary = Path(tmp)
     try:
-        a.out.rename(final_out)
-    except OSError:
-        if previous is not None:
-            previous.rename(final_out)
-        raise
-    os.replace(tmp_summary, a.summary)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(json.dumps(summary, indent=1, sort_keys=True) + "\n")
+        previous = None
+        if final_out.exists():
+            previous = Path(tempfile.mkdtemp(prefix=f".{final_out.name}-previous-", dir=final_out.parent))
+            previous.rmdir()
+            final_out.rename(previous)
+        try:
+            a.out.rename(final_out)
+            os.replace(tmp_summary, a.summary)
+        except OSError:
+            if final_out.exists() and not a.out.exists():
+                final_out.rename(a.out)  # the new index; main() removes it
+            if previous is not None:
+                previous.rename(final_out)
+            raise
+    finally:
+        tmp_summary.unlink(missing_ok=True)
     if previous is not None:
         shutil.rmtree(previous)
     print(final_out, len(ids), "rows,", len(parts), "partitions")

@@ -1,0 +1,394 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
+  ],
+  "id": "arcticdem-mosaics-v3-0-32m",
+  "title": "ArcticDEM DEM mosaic v3.0, 32m",
+  "description": "An index of the 2,488 tiles of the ArcticDEM DEM mosaic v3.0 at 32m, one row per tile, as STAC-GeoParquet. A mosaic tile combines many strip DEMs of different dates into one surface (manual selection method). Each row links the files in PGC's public AWS bucket (4,976 files, 83 GB); nothing is copied. The index is split into one file. Query it at `s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v3-0-32m/index/tiles.parquet`. Read [AGENTS.md](AGENTS.md) for the columns and working queries.",
+  "license": "CC-BY-4.0",
+  "keywords": [
+    "ArcticDEM",
+    "DEM",
+    "DSM",
+    "elevation",
+    "stereo photogrammetry",
+    "SETSM",
+    "mosaic",
+    "COG",
+    "STAC",
+    "GeoParquet",
+    "Arctic"
+  ],
+  "providers": [
+    {
+      "name": "Polar Geospatial Center, University of Minnesota",
+      "roles": [
+        "producer",
+        "processor",
+        "licensor"
+      ],
+      "url": "https://www.pgc.umn.edu",
+      "description": "Produced the DEMs with the SETSM software and publishes the COGs, the static STAC catalog and the STAC API."
+    },
+    {
+      "name": "Vantor (formerly Maxar)",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://vantor.com",
+      "description": "Collected the WorldView and GeoEye stereo imagery the DEMs are extracted from. The publisher's STAC lists it as `maxar`."
+    },
+    {
+      "name": "Portolan Mirrors",
+      "roles": [
+        "host"
+      ],
+      "url": "https://source.coop/portolan-mirrors/pgc-dems",
+      "email": "nissim@radiant.earth",
+      "description": "Maintains this catalog: the item indexes, overviews, footprint tiles, STAC metadata and documentation. It hosts no DEM."
+    }
+  ],
+  "contacts": [
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ],
+      "links": [
+        {
+          "rel": "about",
+          "href": "https://source.coop/portolan-mirrors/pgc-dems",
+          "type": "text/html"
+        }
+      ],
+      "roles": [
+        "host",
+        "maintainer"
+      ]
+    }
+  ],
+  "attribution": "DEM(s) created by the Polar Geospatial Center from Vantor imagery.",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180.0,
+          50.594892,
+          179.534191,
+          83.987242
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2008-02-15T00:00:00Z",
+          "2017-09-10T00:00:00Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-25T03:00:00Z",
+  "pgc:source_published": "2018-09-09",
+  "gsd": 32,
+  "table:row_count": 2488,
+  "table:primary_geometry": "geometry",
+  "table:columns": [
+    {
+      "name": "assets",
+      "type": "struct",
+      "description": "The tile's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`: `dem` (elevation COG, float32, nodata -9999), `hillshade` or `browse` (10 m hillshade), `metadata` (`*_meta.txt`), and from v4.1 and REMA v2.0 also `mad`, `count`, `mindate`, `maxdate` and (ArcticDEM v4.1) `datamask`."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Bounding box of `geometry`, in degrees (`xmin`, `ymin`, `xmax`, `ymax`). It is the GeoParquet covering column, so a filter on it skips row groups. A footprint across the antimeridian has a bbox from -180 to 180."
+    },
+    {
+      "name": "collection",
+      "type": "string",
+      "description": "The publisher's collection id, the same as this collection's id."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Footprint in OGC:CRS84 longitude and latitude, as PGC wrote it. A footprint across the antimeridian is a MultiPolygon split at 180 degrees."
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "description": "The tile id: `<supertile>_<subtile>_<resolution>_v<version>` for 2 m subtiles, `<supertile>_<resolution>_v<version>` for 10 and 32 m tiles. Unique per row."
+    },
+    {
+      "name": "links",
+      "type": "list<struct>",
+      "description": "The publisher's links for the item, including `self` (its item JSON in PGC's bucket) and `parent` (the geocell or supertile catalog)."
+    },
+    {
+      "name": "stac_extensions",
+      "type": "list<string>",
+      "description": "Schema URLs of the extensions the item uses: PGC's projection v2.0.0 and alternate-assets v1.2.0, plus file v2.1.0, added here for `file:size` and `file:checksum`."
+    },
+    {
+      "name": "stac_version",
+      "type": "string",
+      "description": "STAC version of the publisher's item."
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "description": "STAC object type. `Feature` in every row."
+    },
+    {
+      "name": "constellation",
+      "type": "string",
+      "description": "`maxar` in every row: the source imagery is from the Maxar (now Vantor) constellation."
+    },
+    {
+      "name": "created",
+      "type": "timestamp with time zone",
+      "description": "The item's `created` time as PGC wrote it. The guide defines the DEM's creation date as the date of scenes2strips processing (strips) or the tile's creation (mosaics)."
+    },
+    {
+      "name": "datetime",
+      "type": "timestamp with time zone",
+      "description": "Equal to `start_datetime` in PGC's items."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "PGC's one-line description of the product, the same in every row."
+    },
+    {
+      "name": "end_datetime",
+      "type": "timestamp with time zone",
+      "description": "Date of the latest strip that contributes to the tile."
+    },
+    {
+      "name": "gsd",
+      "type": "int64",
+      "description": "Ground sample distance of the DEM in metres (PGC's `gsd`). Null in many strip items; the resolution is also in the id and the collection id."
+    },
+    {
+      "name": "license",
+      "type": "string",
+      "description": "SPDX licence id PGC wrote in each item, `CC-BY-4.0`."
+    },
+    {
+      "name": "pgc:data_perc",
+      "type": "double",
+      "description": "Share of pixels in the tile marked as SETSM match points, as a fraction from 0 to 1 (PGC's `data_percent`)."
+    },
+    {
+      "name": "pgc:num_components",
+      "type": "int64",
+      "description": "Count of unique stereo pairs merged into the tile (PGC's `num_components`)."
+    },
+    {
+      "name": "pgc:pairname_ids",
+      "type": "list<string>",
+      "description": "The stereo pairs whose strips were merged into the tile."
+    },
+    {
+      "name": "pgc:release_version",
+      "type": "string",
+      "description": "Release version of the mosaic dataset, for example `4.1`."
+    },
+    {
+      "name": "pgc:supertile",
+      "type": "string",
+      "description": "ID of the 100 by 100 km tile that contains it (PGC's `supertile`). Also the folder in PGC's bucket."
+    },
+    {
+      "name": "pgc:tile",
+      "type": "string",
+      "description": "ID of the tile in the project tile grid (PGC's `tile`)."
+    },
+    {
+      "name": "proj:bbox",
+      "type": "list<int64>",
+      "description": "Bounding box of the DEM in its own CRS (`proj:code`), in metres."
+    },
+    {
+      "name": "proj:centroid",
+      "type": "struct",
+      "description": "Centroid of the DEM footprint, `lat` and `lon` in degrees."
+    },
+    {
+      "name": "proj:code",
+      "type": "string",
+      "description": "CRS of the DEM COG, for example EPSG:3413 (ArcticDEM), EPSG:3031 (REMA) or a UTM zone (EarthDEM strips)."
+    },
+    {
+      "name": "proj:geometry",
+      "type": "geometry",
+      "description": "Footprint of the DEM in its own CRS."
+    },
+    {
+      "name": "proj:shape",
+      "type": "list<int64>",
+      "description": "DEM raster size in pixels, rows then columns."
+    },
+    {
+      "name": "proj:transform",
+      "type": "list<double>",
+      "description": "Affine transform of the DEM grid in its CRS."
+    },
+    {
+      "name": "published",
+      "type": "timestamp with time zone",
+      "description": "When PGC published the item."
+    },
+    {
+      "name": "start_datetime",
+      "type": "timestamp with time zone",
+      "description": "Date of the earliest strip that contributes to the tile."
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "description": "The item title PGC gives, the same as `id`."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./index/tiles.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "data"
+      ],
+      "title": "Tile index (STAC-GeoParquet)",
+      "description": "One row per mosaic tile, with the publisher's item fields, the URLs of its files, and their sizes and (where S3 holds them as one part) MD5 checksums.",
+      "file:size": 1198761,
+      "file:checksum": "1220725a3517401a4721c83315ca39724301a45e3ce443710e73f94fbe7efd48440f"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Overview of the collection",
+      "description": "The default style at the full extent of the collection, over a basemap.",
+      "file:size": 242548,
+      "file:checksum": "12201e7c8eec9314ffd20341e43dffba1defb857e2251687388bd90c6297928cd143"
+    },
+    "overview": {
+      "href": "./overview.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "visual",
+        "overview"
+      ],
+      "title": "Shaded relief overview (COG, built from the 32 m mosaic)",
+      "description": "Hillshade of the mosaic version, tinted by elevation, in Web Mercator at zoom 6 (2,446 m pixels), as an 8-bit RGBA COG. Built from the internal overview levels of PGC's v3.0 32 m tiles; the same image serves the 2, 10 and 32 m collections of this version. Web Mercator stops at 85.05 degrees, so the area poleward of it is not shown.",
+      "start_datetime": "2008-02-15T00:00:00Z",
+      "end_datetime": "2017-09-10T00:00:00Z",
+      "file:size": 34965243,
+      "file:checksum": "1220005d03d7c870f98a5e1699ef40ca1060714147c0673b9e7f33abc84589159a01"
+    },
+    "style-shaded-relief": {
+      "href": "./styles/shaded-relief.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "title": "Shaded relief tinted by elevation",
+      "description": "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above the WGS84 ellipsoid from dark blue at sea level through grey to yellow at the highest ground (a cividis-like ramp). Needs maplibre-cog-protocol for cog:// sources.",
+      "file:size": 788,
+      "file:checksum": "1220c4af55b95f8cdd6b08e5c8b7413b648959ba2ec74821c6e332bf00a61cb62d7f"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v3-0-32m/collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://www.pgc.umn.edu/data/arcticdem/",
+      "type": "text/html",
+      "title": "ArcticDEM on the Polar Geospatial Center's site"
+    },
+    {
+      "rel": "canonical",
+      "href": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v3.0/32m.json",
+      "type": "application/json",
+      "title": "This collection in the publisher's static STAC catalog"
+    },
+    {
+      "rel": "related",
+      "href": "https://stac.pgc.umn.edu/api/v1/collections/arcticdem-mosaics-v3.0-32m",
+      "type": "application/json",
+      "title": "This collection in the publisher's STAC API (id arcticdem-mosaics-v3.0-32m)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.pgc.umn.edu/guides/stereo-derived-elevation-models/pgc-dem-products-arcticdem-rema-and-earthdem/",
+      "type": "text/html",
+      "title": "PGC DEM products guide: versions, methods, file and field definitions"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/legalcode",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v3-0-32m/collection.json",
+      "type": "text/html",
+      "title": "ArcticDEM DEM mosaic v3.0, 32m in the Portolan data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/pgc-dems",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/pgc-dems/issues",
+      "type": "text/html",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/pgc-dems",
+      "type": "text/html",
+      "title": "Hosting page on Source Cooperative"
+    }
+  ]
+}

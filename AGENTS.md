@@ -135,10 +135,13 @@ metadata, then the checkpoint, each only if the step before succeeded):
 $PY tools/sync.py --publish-pending
 ```
 
-`tools/sync.py` refuses to run while a generation is pending. If a run was killed while staging
-(stage directories under its work dir, no marker), restore the tracked metadata with
-`git checkout catalog tools/stats.json tools/schemas.json tools/upstream.json`, delete the stage
-directories, and sync again.
+`tools/sync.py` refuses to run while a generation is pending (`--probe-only` and `--dry-run`
+still work), and holds `.sync.lock` so only one sync or publish runs per checkout. Before it
+changes any tracked file it writes `.sync-inprogress.json`, naming its backup and stage
+directories, and removes it once the generation is marked or rolled back. If a killed run
+left that file, restore the tracked metadata from the backup it names (or with
+`git checkout catalog tools/stats.json tools/schemas.json tools/upstream.json`), delete both
+directories and the file, and sync again.
 
 Unset `AWS_ACCESS_KEY_ID` and friends first: these scripts prefer environment keys over the
 profile, and the profile is what points them at data.source.coop. Neither script deletes.

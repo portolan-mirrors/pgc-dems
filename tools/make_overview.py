@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a mosaic version's overview COG: shaded relief tinted by elevation.
 
-Usage: make_overview.py VRT_URL OUT.tif WORK_DIR [--res 640] [--geoid URL]
+Usage: make_overview.py VRT_URL OUT.tif WORK_DIR [--res 640] [--geoid URL] [--land URL ...]
 
 WORK_DIR keeps the downsampled DEM (dem.tif), the slow step, so a rerun with
 another ramp reuses it. Delete it to read the VRT again.
@@ -19,8 +19,10 @@ Steps, all with GDAL:
    above sea level rather than the WGS84 ellipsoid: around Svalbard, Iceland
    and Greenland the sea sits 20 to 60 m above the ellipsoid. Colour those
    heights with a hypsometric ramp (no green) whose five stops are spaced
-   evenly in log height between the 2nd and 99.5th percentiles of the pixels
-   above sea level (dark blue at and below sea level).
+   evenly in log height between the 2nd and 99.5th percentiles of the land
+   pixels. The sea is one dark blue: every pixel up to SEA_TOP, and every
+   pixel off Natural Earth's 10 m land and minor islands up to OFFSHORE_TOP
+   (sea ice, and open water the DEM puts a little above the geoid).
 3. Multiply the two, add an alpha band from the DEM's nodata.
 4. Warp to Web Mercator at zoom 6 (2445.98 m), clipped to +-85.0511 deg, and
    write an 8-bit RGBA COG with internal overviews (DEFLATE, lossless) and
@@ -38,6 +40,10 @@ gdal.UseExceptions()
 ZOOM6 = 2445.984905125
 # EGM96 on a 15' grid from the PROJ data CDN, ample for a 640 m tint.
 GEOID = "https://cdn.proj.org/us_nga_egm96_15.tif"
+# Natural Earth 10 m land and minor islands (public domain), for the sea mask.
+LAND = ["/vsizip//vsicurl/https://naciscdn.org/naturalearth/10m/physical/ne_10m_land.zip/ne_10m_land.shp",
+        "/vsizip//vsicurl/https://naciscdn.org/naturalearth/10m/physical/ne_10m_minor_islands.zip/"
+        "ne_10m_minor_islands.shp"]
 
 
 def run(*cmd):
@@ -52,10 +58,14 @@ def run(*cmd):
 # cividis, used before that, varies in lightness only, so under the
 # hillshade its upper half read as one flat yellow.
 SEA = (0, 34, 78)
-# The open sea in the mosaics sits within about half a metre of the geoid
+# The open sea in the mosaics mostly sits within half a metre of the geoid
 # (east of Svalbard and in the Barents Sea, 5th to 75th percentile -0.4 to
-# +0.3 m), so the sea colour runs up to 0.5 m.
+# +0.3 m), so every pixel up to 0.5 m is sea. Off the coastline the DEM's
+# sea surface can stand higher (multi-year ice north of Ellesmere stands
+# a metre or more above it), so off Natural Earth's land every pixel up to
+# OFFSHORE_TOP is sea too; ice shelves stand higher and keep the land ramp.
 SEA_TOP = 0.5
+OFFSHORE_TOP = 5.0
 RAMP = [(132, 126, 104), (190, 172, 128), (164, 128, 86), (120, 88, 62), (246, 246, 242)]
 # A linear 0 to zmax ramp left all but the ice sheets dark blue (most land
 # in the Arctic is below 500 m), and percentile stops painted the ice sheets
@@ -67,9 +77,10 @@ LOW_Q, HIGH_Q = 0.02, 0.995
 
 def height_stops(z: np.ndarray) -> list[float]:
     """Heights for the five colour stops above sea level (metres above the
-    geoid): geometric from the 2nd to the 99.5th percentile of the valid
-    pixels above 0, kept strictly increasing."""
-    land = z[z > 0]
+    geoid): geometric from the 2nd to the 99.5th percentile of the land
+    pixels (above SEA_TOP; the sea mask has already set the sea below it),
+    kept strictly increasing."""
+    land = z[z > SEA_TOP]
     if not land.size:
         return [1.0, 2.0, 3.0, 4.0, 5.0]
     lo, hi = (max(float(v), 1.0) for v in np.quantile(land, [LOW_Q, HIGH_Q]))
@@ -96,6 +107,7 @@ def main():
     ap.add_argument("work", type=Path)
     ap.add_argument("--res", type=float, default=640.0)
     ap.add_argument("--geoid", default=GEOID, help="geoid undulation grid (metres)")
+    ap.add_argument("--land", nargs="+", default=LAND, help="land polygons (OGR sources)")
     a = ap.parse_args()
     for k, v in {"AWS_NO_SIGN_REQUEST": "YES", "AWS_REGION": "us-west-2",
                  "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_HTTP_MAX_RETRY": "8",
@@ -119,7 +131,9 @@ def main():
     z = d.GetRasterBand(1).ReadAsArray()
     valid = z != -9999
     ortho = t / "ortho.tif"
-    sea_level(d, z, valid, a.geoid, t, ortho)
+    land = land_mask(d, a.land, t)
+    sea_level(d, z, valid, land, a.geoid, t, ortho)
+    del land
     del z
     od = gdal.Open(str(ortho))
     h = od.GetRasterBand(1).ReadAsArray()
@@ -167,8 +181,45 @@ def main():
     print(a.out, a.out.stat().st_size)
 
 
-def sea_level(d, z: np.ndarray, valid: np.ndarray, geoid: str, t: Path, out: Path):
-    """Write OUT, the DEM minus the geoid undulation on the DEM's grid."""
+def land_mask(d, sources: list[str], t: Path) -> np.ndarray:
+    """True where SOURCES' land polygons cover a pixel of the DEM grid. The
+    polygons are clipped to the DEM's hemisphere poleward of 40 degrees and
+    densified before they are projected, so their edges stay true in polar
+    stereographic."""
+    from osgeo import osr
+    gt = d.GetGeoTransform()
+    w, n = gt[0], gt[3]
+    e, s = w + gt[1] * d.RasterXSize, n + gt[5] * d.RasterYSize
+    srs = osr.SpatialReference(wkt=d.GetProjection())
+    wgs = osr.SpatialReference()
+    wgs.ImportFromEPSG(4326)
+    wgs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    # The hemisphere of the grid's centre (the pole, for these grids).
+    lat = osr.CoordinateTransformation(srs, wgs).TransformPoint((w + e) / 2, (n + s) / 2)[1]
+    south = lat < 0
+    clip = ["-180", "-90", "180", "-40"] if south else ["-180", "40", "180", "90"]
+    ll, proj, tif = t / "land-ll.gpkg", t / "land.gpkg", t / "land.tif"
+    for f in (ll, proj, tif):
+        f.unlink(missing_ok=True)
+    for i, src in enumerate(sources):
+        run("ogr2ogr", "-q", "-f", "GPKG", *(["-append"] if i else []), str(ll), src, "-nln", "land",
+            "-clipsrc", *clip, "-makevalid", "-nlt", "MULTIPOLYGON")
+    run("ogr2ogr", "-q", "-f", "GPKG", str(proj), str(ll), "-segmentize", "0.05",
+        "-t_srs", d.GetProjection(), "-makevalid")
+    run("gdal_rasterize", "-q", "-burn", "1", "-init", "0", "-ot", "Byte", "-te", str(w), str(s),
+        str(e), str(n), "-ts", str(d.RasterXSize), str(d.RasterYSize), "-co", "COMPRESS=DEFLATE",
+        str(proj), str(tif))
+    md = gdal.Open(str(tif))
+    m = md.GetRasterBand(1).ReadAsArray().astype(bool)
+    md = None
+    return m
+
+
+def sea_level(d, z: np.ndarray, valid: np.ndarray, land: np.ndarray, geoid: str, t: Path,
+              out: Path):
+    """Write OUT, the DEM minus the geoid undulation on the DEM's grid, with
+    every sea pixel (see SEA_TOP and OFFSHORE_TOP) set to -1 so the ramp
+    colours it as sea."""
     src = "/vsicurl/" + geoid if geoid.startswith("http") else geoid
     n_tif = t / "geoid.tif"
     gt = d.GetGeoTransform()
@@ -181,6 +232,11 @@ def sea_level(d, z: np.ndarray, valid: np.ndarray, geoid: str, t: Path, out: Pat
     und = nd.GetRasterBand(1).ReadAsArray()
     nd = None
     h = np.where(valid, z - und, -9999).astype(np.float32)
+    offshore = valid & ~land & (h > SEA_TOP) & (h < OFFSHORE_TOP)
+    sea = (valid & (h <= SEA_TOP)) | offshore
+    h[sea] = -1.0
+    print(f"sea: {sea.sum() / max(valid.sum(), 1):.1%} of valid pixels, "
+          f"{offshore.sum()} of them offshore above {SEA_TOP} m")
     drv = gdal.GetDriverByName("GTiff")
     o = drv.Create(str(out), d.RasterXSize, d.RasterYSize, 1, gdal.GDT_Float32,
                    ["COMPRESS=DEFLATE", "TILED=YES", "BIGTIFF=IF_SAFER"])

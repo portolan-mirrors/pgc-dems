@@ -61,8 +61,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "12203257cf9a7bb4f40635e1de12d5d2b72735c836c53a4c2cfae77f792fd90668ed",
-    "file_size": 47923360
+    "file_checksum": "1220514954d08b42a9e830278c539c23b62e90f5cecb95a693c7bc3c212e3436cf0b",
+    "file_size": 47143493
    },
    "partitions": {
     "all": {
@@ -88,7 +88,7 @@
    "retired_updated": {},
    "rows": 2488,
    "start": "2008-02-15T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "arcticdem-mosaics-v3-0-2m": {
    "asset_keys": {
@@ -152,8 +152,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "12203257cf9a7bb4f40635e1de12d5d2b72735c836c53a4c2cfae77f792fd90668ed",
-    "file_size": 47923360
+    "file_checksum": "1220514954d08b42a9e830278c539c23b62e90f5cecb95a693c7bc3c212e3436cf0b",
+    "file_size": 47143493
    },
    "partitions": {
     "all": {
@@ -179,7 +179,7 @@
    "retired_updated": {},
    "rows": 9228,
    "start": "2008-02-15T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "arcticdem-mosaics-v3-0-32m": {
    "asset_keys": {
@@ -242,8 +242,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "12203257cf9a7bb4f40635e1de12d5d2b72735c836c53a4c2cfae77f792fd90668ed",
-    "file_size": 47923360
+    "file_checksum": "1220514954d08b42a9e830278c539c23b62e90f5cecb95a693c7bc3c212e3436cf0b",
+    "file_size": 47143493
    },
    "partitions": {
     "all": {
@@ -269,7 +269,7 @@
    "retired_updated": {},
    "rows": 2488,
    "start": "2008-02-15T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "arcticdem-mosaics-v4-1-10m": {
    "asset_keys": {
@@ -338,8 +338,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "1220cb9fdf0a7edc5d9efbe6f3e6be1653f9765144b19072c5d2d48882e8dc8d7e26",
-    "file_size": 46572284
+    "file_checksum": "1220057cc032d9b01b6ef812a1e29dfd02cfe237910c13d2f6420242c7e20591c536",
+    "file_size": 46538883
    },
    "partitions": {
     "all": {
@@ -365,7 +365,7 @@
    "retired_updated": {},
    "rows": 2485,
    "start": "2007-11-05T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "arcticdem-mosaics-v4-1-2m": {
    "asset_keys": {
@@ -434,8 +434,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "1220cb9fdf0a7edc5d9efbe6f3e6be1653f9765144b19072c5d2d48882e8dc8d7e26",
-    "file_size": 46572284
+    "file_checksum": "1220057cc032d9b01b6ef812a1e29dfd02cfe237910c13d2f6420242c7e20591c536",
+    "file_size": 46538883
    },
    "partitions": {
     "all": {
@@ -461,7 +461,7 @@
    "retired_updated": {},
    "rows": 9126,
    "start": "2007-11-05T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "arcticdem-mosaics-v4-1-32m": {
    "asset_keys": {
@@ -530,8 +530,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "1220cb9fdf0a7edc5d9efbe6f3e6be1653f9765144b19072c5d2d48882e8dc8d7e26",
-    "file_size": 46572284
+    "file_checksum": "1220057cc032d9b01b6ef812a1e29dfd02cfe237910c13d2f6420242c7e20591c536",
+    "file_size": 46538883
    },
    "partitions": {
     "all": {
@@ -557,7 +557,7 @@
    "retired_updated": {},
    "rows": 2485,
    "start": "2007-11-05T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "arcticdem-strips-s2s041-2m": {
    "asset_keys": {
@@ -1707,8 +1707,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "122087d9562f3b495a1e6ba2d89d0f2ed8fe1cfb9038f817f475cdb0d0e3a97bdf5a",
-    "file_size": 30905748
+    "file_checksum": "122034d9f8f51e23f41ed4a38ac4992b96851bce92e2c3aa1b1b6b102f85be8d19b3",
+    "file_size": 32275818
    },
    "partitions": {
     "all": {
@@ -1734,7 +1734,7 @@
    "retired_updated": {},
    "rows": 1523,
    "start": "2007-11-27T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "rema-mosaics-v2-0-2m": {
    "asset_keys": {
@@ -1802,8 +1802,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "122087d9562f3b495a1e6ba2d89d0f2ed8fe1cfb9038f817f475cdb0d0e3a97bdf5a",
-    "file_size": 30905748
+    "file_checksum": "122034d9f8f51e23f41ed4a38ac4992b96851bce92e2c3aa1b1b6b102f85be8d19b3",
+    "file_size": 32275818
    },
    "partitions": {
     "all": {
@@ -1829,7 +1829,7 @@
    "retired_updated": {},
    "rows": 5800,
    "start": "2007-11-27T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "rema-mosaics-v2-0-32m": {
    "asset_keys": {
@@ -1897,8 +1897,8 @@
    },
    "null_proj_code": 0,
    "overview": {
-    "file_checksum": "122087d9562f3b495a1e6ba2d89d0f2ed8fe1cfb9038f817f475cdb0d0e3a97bdf5a",
-    "file_size": 30905748
+    "file_checksum": "122034d9f8f51e23f41ed4a38ac4992b96851bce92e2c3aa1b1b6b102f85be8d19b3",
+    "file_size": 32275818
    },
    "partitions": {
     "all": {
@@ -1924,7 +1924,7 @@
    "retired_updated": {},
    "rows": 1523,
    "start": "2007-11-27T00:00:00Z",
-   "synced": "2026-12-25T11:05:19Z"
+   "synced": "2026-12-25T11:20:03Z"
   },
   "rema-strips-s2s041-2m": {
    "asset_keys": {
@@ -2737,5 +2737,5 @@
   "href": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif",
   "value": 4497.8594
  },
- "synced": "2026-12-25T11:05:19Z"
+ "synced": "2026-12-25T11:20:03Z"
 }

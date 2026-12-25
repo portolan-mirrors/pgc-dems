@@ -303,9 +303,9 @@
         "default"
       ],
       "title": "Shaded relief tinted by elevation",
-      "description": "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above sea level (the DEM's ellipsoid heights minus the EGM96 geoid, for the tint only) dark blue for the sea (up to 0.5 m, and up to 5 m off Natural Earth's 10 m land, for sea ice), then on land from grey khaki through tan and brown to near-white on the highest ground (no green, so ice is not read as vegetation; stops spaced evenly in log height between the 2nd and 99.5th percentiles of the heights above sea level, so lowlands, hills and ice domes all vary). Needs maplibre-cog-protocol for cog:// sources.",
-      "file:size": 1128,
-      "file:checksum": "122054ac6e5c82ac930966721260a8bddea405fec38672d71bca79f379eeeac2bd21"
+      "description": "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above sea level (the DEM's ellipsoid heights minus the EGM96 geoid, for the tint only): dark blue for the sea (heights up to 0.5 m anywhere, and up to 5 m outside the land polygons of Natural Earth's 1:10m-scale land and minor islands, to cover sea ice), then on land from grey khaki through tan and brown to near-white on the highest ground (no green, so ice is not read as vegetation; stops spaced evenly in log height between the 2nd and 99.5th percentiles of the land heights, so lowlands, hills and ice domes all vary). Needs maplibre-cog-protocol for cog:// sources.",
+      "file:size": 1190,
+      "file:checksum": "1220dbc1e5ef1aa870f6b7d09ed6f8495f41f53c7a3190022a810425189ccb571aa7"
     }
   },
   "links": [

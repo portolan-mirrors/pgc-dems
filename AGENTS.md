@@ -127,20 +127,18 @@ $PY tools/upload_data.py --confirm && $PY tools/publish.py --confirm
 ```
 
 That is the first-build order, where the data tree also holds each collection's first cell
-checkpoint (`sync/cells.parquet`). After a local `tools/sync.py` run, follow the workflow's
-order instead, so the checkpoint never goes up ahead of its data:
+checkpoint (`sync/cells.parquet`). A local `tools/sync.py` run instead stages its generation and
+marks it in `.sync-pending.json`; publish it with the same order the workflow uses (data, then
+metadata, then the checkpoint, each only if the step before succeeded):
 
 ```bash
-W=../pgc-dems-work/sync-work   # the --work-dir given to tools/sync.py
-# Each step only if the one before succeeded; the data step only if the run staged data.
-{ [ -z "$(ls -A $W/stage-data 2>/dev/null)" ] ||
-    $PY tools/upload_data.py --confirm --force --data-dir $W/stage-data; } &&
-  $PY tools/publish.py --confirm &&
-  $PY tools/upload_data.py --confirm --force --data-dir $W/stage-checkpoint &&
-  rm -r $W/stage-data $W/stage-checkpoint
+$PY tools/sync.py --publish-pending
 ```
 
-`tools/sync.py` refuses to run while those two directories hold an unpublished generation.
+`tools/sync.py` refuses to run while a generation is pending. If a run was killed while staging
+(stage directories under its work dir, no marker), restore the tracked metadata with
+`git checkout catalog tools/stats.json tools/schemas.json tools/upstream.json`, delete the stage
+directories, and sync again.
 
 Unset `AWS_ACCESS_KEY_ID` and friends first: these scripts prefer environment keys over the
 profile, and the profile is what points them at data.source.coop. Neither script deletes.

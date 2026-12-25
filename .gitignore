@@ -38,3 +38,5 @@ __pycache__/
 .ruff_cache/
 # roborev snapshots
 /.roborev/
+# tools/sync.py's marker for a staged, unpublished generation
+/.sync-pending.json

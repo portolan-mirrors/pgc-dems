@@ -179,22 +179,13 @@ jobs:
       # Only what this run rebuilt, from tools/sync.py's hard-linked tree, and
       # with --force: a rebuilt partition can keep its size, and the uploader
       # skips a multipart object of unchanged size.
-      # The cell checkpoint goes last: if it went up before a partition that
+      # tools/sync.py --publish-pending uploads the staged generation in
+      # order: the rebuilt data (if any row changed), the metadata, then the
+      # cell checkpoint. If the checkpoint went up before a partition that
       # then failed, the next run would see no changed cells.
       - name: Upload the rebuilt data, the metadata, then the cell checkpoint
         if: steps.sync.outputs.changed == 'true'
-        env:
-          CHANGED_DIR: ${{ steps.sync.outputs.changed_dir }}
-          CHECKPOINT_DIR: ${{ steps.sync.outputs.checkpoint_dir }}
-          HAS_DATA: ${{ steps.sync.outputs.has_data }}
-        run: |
-          # A cell catalog can change with no row changing: then only the
-          # metadata and the checkpoint go up.
-          if [ "$HAS_DATA" = "true" ]; then
-            python3 tools/upload_data.py --confirm --force --data-dir "$CHANGED_DIR"
-          fi
-          python3 tools/publish.py --confirm
-          python3 tools/upload_data.py --confirm --force --data-dir "$CHECKPOINT_DIR"
+        run: python3 tools/sync.py --publish-pending
 
       # Straight after the publish, so a later failure cannot lose the
       # metadata that now matches the bucket.

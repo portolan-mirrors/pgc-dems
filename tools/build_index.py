@@ -217,6 +217,14 @@ def main():
     if bad:
         raise SystemExit(f"--retire takes year=YYYY partitions only, not {bad}")
     final_out = a.out
+    out_r, cwd = final_out.resolve(), Path.cwd().resolve()
+    if out_r == cwd or out_r in cwd.parents or out_r.parent == out_r:
+        raise SystemExit(f"OUT_DIR {final_out} is the working directory, one of its parents or a "
+                         "root: it is replaced wholesale, so give a directory of its own")
+    for inp in (a.items, a.listing, a.summary):
+        r = inp.resolve()
+        if r == out_r or out_r in r.parents or r in out_r.parents:
+            raise SystemExit(f"OUT_DIR {final_out} overlaps {inp}: it is replaced wholesale")
     final_out.parent.mkdir(parents=True, exist_ok=True)
     # A hidden directory of this run's own: no other path is ever removed,
     # and the uploaders skip hidden paths if a failed run leaves it behind.
@@ -367,10 +375,24 @@ def build(a, final_out: Path) -> None:
     summary["retired"] = retired
     if a.update_from:
         summary["touched"] = sorted(touched & set(parts))
+    # Install: the summary first (to a temporary file), then swap the index
+    # in, keeping the previous one until the new one is in place.
+    tmp_summary = a.summary.with_name(f".{a.summary.name}.tmp")
+    tmp_summary.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
+    previous = None
     if final_out.exists():
-        shutil.rmtree(final_out)
-    a.out.rename(final_out)
-    a.summary.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
+        previous = Path(tempfile.mkdtemp(prefix=f".{final_out.name}-previous-", dir=final_out.parent))
+        previous.rmdir()
+        final_out.rename(previous)
+    try:
+        a.out.rename(final_out)
+    except OSError:
+        if previous is not None:
+            previous.rename(final_out)
+        raise
+    os.replace(tmp_summary, a.summary)
+    if previous is not None:
+        shutil.rmtree(previous)
     print(final_out, len(ids), "rows,", len(parts), "partitions")
 
 

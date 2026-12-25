@@ -30,10 +30,11 @@ Rebuild, per changed collection:
    asked with --overviews (PGC does not edit released mosaics).
 5. tools/compute_stats.py, tools/make_catalog.py and tools/render_thumbnail.py
    (when chiitiler answers on --port) regenerate the metadata.
-6. The files to upload are staged in <work-dir>/stage-data, for
-   tools/upload_data.py --force; the new cell checkpoints in
-   <work-dir>/stage-checkpoint, to upload after the metadata. Only then is
-   tools/upstream.json rewritten.
+6. The files to upload, and the new cell checkpoints, are staged in a new
+   <work-dir>/stage-*/ directory. Only then is tools/upstream.json rewritten
+   and .sync-pending.json written, which marks the generation complete.
+   `tools/sync.py --publish-pending` uploads it in order (data, metadata,
+   checkpoints) and clears the marker. No sync runs while one is pending.
 
 --force ID rebuilds a collection from all of PGC's current item JSON,
 trusting neither the published index nor the checkpoint: the recovery for
@@ -52,6 +53,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -64,6 +66,8 @@ from render_thumbnail import GATE_FAILED  # noqa: E402
 from pgc import BUCKET_URL, BY_ID, COLLECTIONS, PUBLIC, STAC_ROOT, index_file, overview_source  # noqa: E402
 
 UPSTREAM = TOOLS / "upstream.json"
+# Not in git (.gitignore): the checkout's one unpublished generation, if any.
+PENDING = ROOT / ".sync-pending.json"
 PY = sys.executable
 
 
@@ -346,7 +350,11 @@ def main() -> int:
     ap.add_argument("--state-from-listings", type=Path,
                     help="first build only: write the cell state and tools/upstream.json from the "
                          "full listings the index was built from (tools/list_bucket.py output)")
+    ap.add_argument("--publish-pending", action="store_true",
+                    help="upload the generation the last sync staged, in order")
     a = ap.parse_args()
+    if a.publish_pending:
+        return publish_pending()
     if a.state_from_listings:
         return init_state(a.state_from_listings, a.data_dir)
     force = {x for x in a.force.split(",") if x}
@@ -371,15 +379,16 @@ def main() -> int:
         if overlaps(x, y):
             raise SystemExit(f"{x} and {y} overlap: the data and work directories must be "
                              "separate from each other and from the repository")
-    changed_dir, checkpoint_dir = a.work_dir / "stage-data", a.work_dir / "stage-checkpoint"
-    # A generation staged by an earlier run and not yet published would be
-    # lost if this run replaced it while git keeps its metadata.
-    pending = [d for d in (changed_dir, checkpoint_dir) if d.exists() and any(d.iterdir())]
-    if pending:
-        raise SystemExit(f"{', '.join(map(str, pending))} hold an unpublished generation: publish "
-                         "it (AGENTS.md, Publishing), then delete the directories, before syncing again")
+    # One unpublished generation per checkout. The marker, written last, says
+    # a generation is complete and where it is staged; staging dirs without
+    # it are an interrupted run.
+    if PENDING.exists():
+        raise SystemExit(f"{PENDING} records an unpublished generation: run "
+                         "tools/sync.py --publish-pending first")
     synced = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     a.work_dir.mkdir(parents=True, exist_ok=True)
+    stage_root = Path(tempfile.mkdtemp(prefix="stage-", dir=a.work_dir))
+    changed_dir, checkpoint_dir = stage_root / "data", stage_root / "checkpoint"
     state = json.loads(UPSTREAM.read_text())["collections"] if UPSTREAM.exists() else {}
     uploads, checkpoints = [], []
     for cid in changed:
@@ -389,35 +398,61 @@ def main() -> int:
         checkpoints.append(cp)
     for cid in changed:
         ensure_unchanged_inputs(a.data_dir, cid)
-    # From here the tracked metadata changes. Until both upload trees are
-    # staged, a failure puts it back, so a retry still checks the published
-    # partitions against the checksums of the last published generation.
-    backup = a.work_dir / "tracked-backup"
-    if backup.exists():
-        shutil.rmtree(backup)
+    # From here the tracked metadata changes. Until the generation is staged
+    # and marked, a failure puts it back, so a retry still checks the
+    # published partitions against the last published generation's checksums.
+    backup = Path(tempfile.mkdtemp(prefix="tracked-backup-", dir=a.work_dir))
     shutil.copytree(ROOT / "catalog", backup / "catalog")
-    for name in ("stats.json", "schemas.json"):
-        shutil.copy2(TOOLS / name, backup / name)
+    for name in ("stats.json", "schemas.json", "upstream.json"):
+        if (TOOLS / name).exists():
+            shutil.copy2(TOOLS / name, backup / name)
     try:
         regenerate_and_stage(a, changed, synced, uploads, checkpoints, changed_dir, checkpoint_dir)
+        state = {"collections": {cid: {k: v for k, v in s.items() if not k.startswith("_")}
+                                 for cid, s in now.items()}}
+        UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+        PENDING.write_text(json.dumps({"data": str(changed_dir), "checkpoint": str(checkpoint_dir),
+                                       "has_data": bool(uploads), "collections": changed}) + "\n")
     except BaseException:
         shutil.rmtree(ROOT / "catalog")
         shutil.copytree(backup / "catalog", ROOT / "catalog")
-        for name in ("stats.json", "schemas.json"):
-            shutil.copy2(backup / name, TOOLS / name)
-        for d in (changed_dir, checkpoint_dir):
-            if d.exists():
-                shutil.rmtree(d)
-        raise
-    state = {"collections": {cid: {k: v for k, v in s.items() if not k.startswith("_")}
-                             for cid, s in now.items()}}
-    UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+        for name in ("stats.json", "schemas.json", "upstream.json"):
+            if (backup / name).exists():
+                shutil.copy2(backup / name, TOOLS / name)
+        shutil.rmtree(stage_root, ignore_errors=True)
+        PENDING.unlink(missing_ok=True)
+        raise  # the backup stays, in case the restore itself was incomplete
+    shutil.rmtree(backup)
     output("changed_dir", str(changed_dir))
     output("checkpoint_dir", str(checkpoint_dir))
     # A cell can change without changing any row (a rewritten catalog):
     # then there is no data to upload, only metadata and the checkpoint.
     output("has_data", "true" if uploads else "false")
     output("changed", "true")
+    return 0
+
+
+def publish_pending() -> int:
+    """Upload the marked generation: data, then metadata, then checkpoints.
+
+    Each step runs only if the one before succeeded, and the marker goes
+    only after the last, so a failure leaves it for a retry.
+    """
+    if not PENDING.exists():
+        print("nothing pending")
+        return 0
+    g = json.loads(PENDING.read_text())
+    for key in ("checkpoint",) + (("data",) if g["has_data"] else ()):
+        d = Path(g[key])
+        if not d.is_dir() or not any(f.is_file() for f in d.rglob("*")):
+            raise SystemExit(f"{d}: the staged {key} is missing; the generation is incomplete")
+    if g["has_data"]:
+        run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["data"])
+    run(PY, TOOLS / "publish.py", "--confirm")
+    run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["checkpoint"])
+    PENDING.unlink()
+    shutil.rmtree(Path(g["checkpoint"]).parent, ignore_errors=True)
+    print("published the pending generation of " + ", ".join(g["collections"]))
     return 0
 
 

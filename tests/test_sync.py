@@ -127,6 +127,46 @@ with tempfile.TemporaryDirectory() as td:
     finally:
         sync.TOOLS, sync.download = real_tools, real_download
 
+# --publish-pending: data (only if staged), metadata, then checkpoint; the
+# marker goes only after the last step; a failure keeps it.
+with tempfile.TemporaryDirectory() as td:
+    t = Path(td)
+    for has_data, fail_at in ((True, None), (False, None), (True, "publish.py")):
+        stage = t / f"stage-{has_data}-{fail_at}"
+        (stage / "data" / "x").mkdir(parents=True)
+        (stage / "data" / "x" / "f.parquet").write_text("x")
+        (stage / "checkpoint" / "x").mkdir(parents=True)
+        (stage / "checkpoint" / "x" / "cells.parquet").write_text("x")
+        real_pending, real_run = sync.PENDING, sync.run
+        sync.PENDING = t / "pending.json"
+        sync.PENDING.write_text(json.dumps({"data": str(stage / "data"), "checkpoint": str(stage / "checkpoint"),
+                                            "has_data": has_data, "collections": ["c"]}))
+        calls = []
+
+        def fake_run(*cmd, **kw):
+            calls.append((Path(str(cmd[1])).name, str(cmd[-1])))
+            if fail_at and Path(str(cmd[1])).name == fail_at:
+                raise RuntimeError("upload failed")
+
+        sync.run = fake_run
+        try:
+            sync.publish_pending()
+            ok = True
+        except RuntimeError:
+            ok = False
+        finally:
+            sync.run = real_run
+        names = [c[0] + ":" + Path(c[1]).name for c in calls]
+        if fail_at:
+            check(not ok and sync.PENDING.exists() and names == ["upload_data.py:data", "publish.py:--confirm"],
+                  f"a failed publish: {names}, marker kept {sync.PENDING.exists()}")
+        else:
+            want = (["upload_data.py:data"] if has_data else []) + ["publish.py:--confirm",
+                                                                    "upload_data.py:checkpoint"]
+            check(ok and names == want and not sync.PENDING.exists(),
+                  f"publish order {names}, marker kept {sync.PENDING.exists()}")
+        sync.PENDING = real_pending
+
 check(sync.overlaps(Path("/a/b"), Path("/a/b/c")) and sync.overlaps(Path("/a/b"), Path("/a/b"))
       and not sync.overlaps(Path("/a/b"), Path("/a/c")), "overlaps() is wrong")
 

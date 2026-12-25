@@ -153,7 +153,7 @@
    },
    "quote": null,
    "fact": "/readme_similarity",
-   "evidence": "7 README.md pairs at 0.9 or more: six mosaic pairs (e.g. REMA v2.0 2 m and 10 m at 0.935) and REMA s2s042 with s2s041 at 0.909; the checksums, partitions, provenance and licence sections differ only in numbers.",
+   "evidence": "7 README.md pairs at 0.9 or more: six mosaic pairs (e.g. REMA v2.0 2 m and 10 m at 0.935) and REMA s2s042 with s2s041 at 0.909. Their checksums, partitions, provenance and licence sections are largely shared; release-specific citation guidance and the counts are what differ.",
    "fix": "Move the per-collection checksum and provenance paragraphs into a table in the project README."
   },
   {

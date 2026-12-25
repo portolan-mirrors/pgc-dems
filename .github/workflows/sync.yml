@@ -1,0 +1,271 @@
+name: Sync
+
+# Keeps the mirror current with the publisher's STAC. See "How this mirror
+# stays current" in README.md and the docstring of tools/sync.py.
+#
+# probe:   one delimiter LIST per product prefix (about 40 requests). Most
+#          days it ends here.
+# rebuild: only when a cell catalog is new, changed or gone. Rebuilds the
+#          changed cells of the changed collections, gates the result, and
+#          publishes data before metadata.
+# commit:  a separate job with contents: write and no cloud credentials
+#          commits the regenerated metadata and tools/upstream.json.
+# report:  opens or comments on one issue when a run fails.
+
+on:
+  schedule:
+    # Daily. PGC was still publishing the s2s042 strip release in December
+    # 2026 (item `published` dates of that month), and strips arrive in
+    # batches, so a daily probe keeps the index within a day of the bucket.
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Comma-separated collection ids to rebuild even if unchanged"
+        default: ""
+      overviews:
+        description: "Also rebuild changed mosaics' overviews from PGC's 32 m VRT"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Report what changed and stop before building"
+        type: boolean
+        default: false
+
+# One writer at a time: a sync never overlaps another sync.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    outputs:
+      changed: ${{ steps.probe.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Probe the publisher's cell catalogs
+        id: probe
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          python -m pip install boto3==1.45.8 pyarrow==27.0.0
+          python3 tools/sync.py --probe-only --force "$FORCE"
+
+      # A strip or mosaic version PGC adds is never mirrored automatically:
+      # it needs its own collection, docs and review. Say so in one issue.
+      - name: Report new upstream products
+        if: steps.probe.outputs.notices != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTICES: ${{ steps.probe.outputs.notices }}
+        run: |
+          body="PGC's static STAC lists products this catalog does not mirror: ${NOTICES//;/, }. Add them to COLLECTIONS in tools/pgc.py and do a first build."
+          n=$(gh issue list --repo "${{ github.repository }}" --state open --label upstream-new \
+                --json number --jq '.[0].number')
+          # One open issue is enough; a daily comment would only repeat it.
+          if [ -z "$n" ]; then
+            gh label create upstream-new --repo "${{ github.repository }}" --force --color 0E8A16
+            gh issue create --repo "${{ github.repository }}" --label upstream-new \
+              --title "New upstream products in PGC's STAC" --body "$body"
+          fi
+
+      # GitHub disables a schedule after 60 days with no repository activity,
+      # and a frozen archive gives the job nothing to commit. Re-enabling the
+      # workflow through the API keeps the schedule alive without a commit.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable sync.yml --repo "${{ github.repository }}"
+
+  rebuild:
+    needs: probe
+    if: needs.probe.outputs.changed == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install the build tools
+        run: |
+          python -m pip install duckdb==2.0.1 boto3==1.45.8 urllib3 pyarrow==27.0.0 \
+            stac-geoparquet==0.9.1 'rashid>=0.5.2,<0.6.0' pyflakes
+          npm install --global stac-node-validator@2.0.0
+          sudo apt-get update -q && sudo apt-get install -y -q build-essential libsqlite3-dev \
+            zlib1g-dev gdal-bin python3-gdal python3-numpy
+          # v2.82.0 has no tag upstream (the newest tag is 2.79.0); pin its commit.
+          git clone -q https://github.com/felt/tippecanoe /tmp/tippecanoe
+          git -C /tmp/tippecanoe checkout -q a888304b19cf1ed144341a8218a9421f47248d4e
+          grep -q '"v2.82.0"' /tmp/tippecanoe/version.hpp
+          make -C /tmp/tippecanoe -j4 tippecanoe && sudo cp /tmp/tippecanoe/tippecanoe /usr/local/bin/
+
+      # The thumbnail renderer. tools/sync.py keeps the previous image when
+      # the server is down or the render fails its blank check.
+      - name: Start chiitiler
+        continue-on-error: true
+        run: |
+          git clone -q https://github.com/Kanahiro/chiitiler /tmp/chiitiler
+          git -C /tmp/chiitiler checkout -q c584f55
+          cd /tmp/chiitiler && corepack pnpm install --frozen-lockfile
+          CHIITILER_PORT=13601 CHIITILER_PROCESSES=0 CHIITILER_CACHE_METHOD=none \
+            nohup npx tsx src/main.ts > /tmp/chiitiler.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:13601/health && break; sleep 2; done
+
+      - name: Rebuild the changed collections
+        id: sync
+        env:
+          FORCE: ${{ inputs.force }}
+          OVERVIEWS: ${{ inputs.overviews }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--force "$FORCE")
+          if [ "$OVERVIEWS" = "true" ]; then args+=(--overviews); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 tools/sync.py "${args[@]}"
+
+      # The same gates a pull request runs, on the regenerated tree.
+      - name: Gate the regenerated catalog
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          CI_LIGHT: "1"
+        run: |
+          pyflakes tools/*.py tests/*.py
+          python3 tests/run_all.py
+
+      # The checked-in config publishes through data.source.coop with the
+      # maintainer's Source Cooperative login. CI writes the same objects
+      # through the bucket behind it, with the org-wide role.
+      - name: Point the publisher at the bucket behind Source Cooperative
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          sed -i 's#^write_prefix: .*#write_prefix: s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems#' catalog.publish.yaml
+          sed -i '/^profile:/d' catalog.publish.yaml
+
+      - name: Assume the Source Cooperative write role
+        if: steps.sync.outputs.changed == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::939788573396:role/source-coop-portolan-mirrors
+          role-session-name: ${{ github.event.repository.name }}-${{ github.run_id }}
+          aws-region: us-west-2
+
+      # Only what this run rebuilt, from tools/sync.py's hard-linked tree, and
+      # with --force: a rebuilt partition can keep its size, and the uploader
+      # skips a multipart object of unchanged size.
+      - name: Upload the rebuilt data, then the metadata
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          CHANGED_DIR: ${{ steps.sync.outputs.changed_dir }}
+        run: |
+          python3 tools/upload_data.py --confirm --force --data-dir "$CHANGED_DIR"
+          python3 tools/publish.py --confirm
+
+      # Straight after the publish, so a later failure cannot lose the
+      # metadata that now matches the bucket.
+      - name: Keep the regenerated metadata
+        if: steps.sync.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: synced-metadata
+          path: |
+            catalog/
+            tools/stats.json
+            tools/schemas.json
+            tools/upstream.json
+
+  commit:
+    needs: rebuild
+    if: needs.rebuild.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The artifact is the whole regenerated catalog/, so clearing the
+      # checkout's copy first lets a removed year item leave git too.
+      - name: Clear the generated tree
+        run: rm -rf catalog
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: synced-metadata
+
+      - name: Commit what was published
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A catalog tools/stats.json tools/schemas.json tools/upstream.json
+          git diff --cached --quiet && exit 0
+          git commit -m "chore(sync): update from the publisher's STAC (run ${{ github.run_id }})"
+          git push
+
+  # After the commit, so a failed check here leaves git matching the bucket.
+  verify:
+    needs: commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Run the documented queries against the bucket
+        env:
+          CI_LIGHT: "1"
+          PGC_QUERY_REMOTE: "1"
+        run: |
+          python -m pip install duckdb==2.0.1
+          python3 tests/test_queries.py
+
+  report:
+    needs: [probe, rebuild, commit, verify]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the sync failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          n=$(gh issue list --repo "${{ github.repository }}" --state open --label sync-failure \
+                --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --repo "${{ github.repository }}" --body "Failed again: $RUN"
+          else
+            gh label create sync-failure --repo "${{ github.repository }}" --force --color B60205
+            gh issue create --repo "${{ github.repository }}" --label sync-failure \
+              --title "Sync failed" --body "The daily sync failed: $RUN"
+          fi

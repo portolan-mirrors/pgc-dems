@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Build one collection's STAC-GeoParquet index from the publisher's item JSON.
+
+Usage: build_index.py ITEMS_DIR LISTING.parquet OUT_DIR SUMMARY.json [--by-year]
+
+ITEMS_DIR holds <cell>.ndjson files written by tools/fetch_items.py, the
+publisher's item JSON verbatim. LISTING is the bucket listing of the same
+product prefix from tools/list_bucket.py.
+
+Each item is kept as the publisher wrote it, with two additions per asset,
+taken from the listing: `file:size` (bytes), and `file:checksum` when S3
+holds the object as a single part, whose ETag is then the MD5 of the bytes
+(multihash d50110 + hex). Multipart objects get no checksum: their ETag is
+not a digest of the file, and hashing them would mean reading about 550 TB.
+Two other changes: a null `proj:geometry` (item or asset) is dropped, because
+stac-geoparquet cannot encode it; and a relative asset href (`./<file>`, in
+a few s2s041 items) is made absolute against the item's self link, since
+relative to this index it would point into our bucket.
+
+With --by-year, rows go to OUT_DIR/year=<YYYY>/items.parquet by the year of
+`datetime` (strips). Without it, all rows go to OUT_DIR/tiles.parquet
+(mosaics). Rows are ordered by cell, then id. One Arrow schema is inferred
+over the whole collection and used for every partition, so the partitions
+read as one table.
+
+Guards: ids are unique; at most 20 asset hrefs are missing from the listing
+(a few of PGC's items name files the bucket lacks; more means a bad listing); the
+rows on disk equal the items read; each item's `pgc:geocell` (strips) or
+`pgc:supertile` (mosaics) names the directory it sits in, which the sync
+relies on to replace one cell's rows. SUMMARY.json gets the rows, size and
+sha256 of each partition.
+
+With --update-from INDEX --cells A,B the build starts from a published
+index instead: it keeps every row outside the named cells, and ITEMS_DIR
+(fetched for those cells only) supplies their new rows. LISTING then needs
+only those cells' objects. A partition whose rows did not change keeps the
+published file byte for byte; SUMMARY.json lists the others as `touched`.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+from collections import Counter
+from datetime import timezone
+from pathlib import Path
+from urllib.parse import urljoin
+
+import sys
+
+import duckdb
+import pyarrow.parquet as pq
+import stac_geoparquet.arrow as sga
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pgc import index_file  # noqa: E402
+
+BASE = "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/"
+
+
+def load_listing(path):
+    rows = duckdb.sql(f"select key, size, etag from read_parquet('{path}')").fetchall()
+    return {k: (s, e) for k, s, e in rows}
+
+
+def drop_null_proj_geometry(item):
+    # stac-geoparquet cannot encode a null proj:geometry, which s2s042 strip
+    # items carry at item level and on some assets. A null field and an absent
+    # one mean the same, so drop it.
+    for obj in (item["properties"], *item["assets"].values()):
+        if "proj:geometry" in obj and obj["proj:geometry"] is None:
+            del obj["proj:geometry"]
+    return item
+
+
+def json_default(v):
+    """Timestamps from stac_table_to_items, back to the RFC 3339 form PGC writes."""
+    if hasattr(v, "isoformat"):
+        return v.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if v.microsecond == 0 \
+            else v.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    raise TypeError(f"cannot serialise {type(v)}")
+
+
+MAX_MISSING = int(os.environ.get("PGC_MAX_MISSING_ASSETS", "20"))
+RESOLVED = Counter()  # relative asset hrefs made absolute, for the summary
+
+
+def enrich(item, listing, missing):
+    drop_null_proj_geometry(item)
+    self_href = next((ln["href"] for ln in item.get("links", []) if ln.get("rel") == "self"), "")
+    for key, asset in item["assets"].items():
+        href = asset.get("href", "")
+        if href and "://" not in href:
+            # A few of PGC's s2s041 items give their assets as ./<file>,
+            # relative to the item JSON. Read from this index those would
+            # resolve against our bucket, so they are made absolute against
+            # the item's self link: the same file, named in full.
+            if not self_href.startswith(BASE):
+                missing.append(f"{item['id']}:{key}:{href} (relative, no absolute self link)")
+                continue
+            href = asset["href"] = urljoin(self_href, href)
+            RESOLVED["assets"] += 1
+        obj = listing.get(href[len(BASE):]) if href.startswith(BASE) else None
+        if obj is None:
+            missing.append(f"{item['id']}:{key}:{href}")
+            continue
+        size, etag = obj
+        asset["file:size"] = size
+        if "-" not in etag and len(etag) == 32:
+            asset["file:checksum"] = "d50110" + etag
+    ext = "https://stac-extensions.github.io/file/v2.1.0/schema.json"
+    if ext not in item.setdefault("stac_extensions", []):
+        item["stac_extensions"].append(ext)
+    return item
+
+
+def old_items(index: Path, drop: set[str]):
+    """The rows of a published index as items, minus the cells in drop.
+
+    stac-geoparquet's own inverse (stac_table_to_items) turns each row back
+    into the item dict it was written from, already enriched. A field absent
+    from an item comes back as null, which writes the same parquet value.
+    """
+    for f in sorted(index.glob("**/*.parquet")):
+        for item in sga.stac_table_to_items(pq.read_table(f)):
+            props = item["properties"]
+            if drop is None or (props.get("pgc:geocell") or props.get("pgc:supertile")) not in drop:
+                yield drop_null_proj_geometry(item)
+
+
+def schemas_differ(out: Path, parts: dict) -> bool:
+    """Whether the partitions under out disagree on their Arrow schema."""
+    schemas = {str(pq.read_schema(out / index_file(p)).remove_metadata()) for p in parts}
+    return len(schemas) > 1
+
+
+def new_items(items_dir: Path):
+    for shard in sorted(items_dir.glob("*.ndjson")):
+        for line in sorted(shard.read_text().splitlines()):
+            if line.strip():
+                yield shard.stem, json.loads(line)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("items", type=Path)
+    ap.add_argument("listing", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("summary", type=Path)
+    ap.add_argument("--by-year", action="store_true")
+    ap.add_argument("--update-from", type=Path,
+                    help="a published index: keep its rows except those of --cells")
+    ap.add_argument("--cells", default="",
+                    help="comma-separated cells whose rows ITEMS_DIR replaces (with --update-from)")
+    a = ap.parse_args()
+    listing = load_listing(a.listing)
+    drop = {c for c in a.cells.split(",") if c}
+    if a.update_from and a.update_from.resolve() == a.out.resolve():
+        raise SystemExit("--update-from must differ from OUT_DIR")
+    if a.out.exists():
+        shutil.rmtree(a.out)
+    a.out.mkdir(parents=True)
+    ids, missing = set(), []
+    counts = Counter()
+    tally = Counter()
+    published = ""
+    a.summary.parent.mkdir(parents=True, exist_ok=True)
+
+    touched = set()  # partitions that gain a new item or lose an old one
+
+    def part_of(props):
+        dt = props["datetime"]
+        return f"year={(dt if isinstance(dt, str) else json_default(dt))[:4]}" if a.by_year else "all"
+
+    def stream():
+        for cell, item in new_items(a.items):
+            props = item["properties"]
+            got = props.get("pgc:geocell") or props.get("pgc:supertile")
+            if got != cell:
+                raise SystemExit(f"{item['id']}: cell {got!r} but it sits in {cell}/")
+            if a.update_from and cell not in drop:
+                raise SystemExit(f"{cell}: items given for a cell not named in --cells")
+            touched.add(part_of(item["properties"]))
+            yield enrich(item, listing, missing)
+        if a.update_from:
+            for item in old_items(a.update_from, None):
+                props = item["properties"]
+                if (props.get("pgc:geocell") or props.get("pgc:supertile")) in drop:
+                    touched.add(part_of(props))
+                else:
+                    yield item
+
+    with tempfile.TemporaryDirectory(dir=a.summary.parent) as td:
+        tmp = Path(td)
+        rows_by_part: dict[str, list] = {}
+        for item in stream():
+            if item["id"] in ids:
+                raise SystemExit(f"duplicate item id {item['id']}")
+            ids.add(item["id"])
+            props = item["properties"]
+            cell = props.get("pgc:geocell") or props.get("pgc:supertile")
+            part = part_of(props)
+            rows_by_part.setdefault(part, []).append(
+                (cell, item["id"], json.dumps(item, separators=(",", ":"), default=json_default)))
+            counts[part] += 1
+            pub = props.get("published") or ""
+            published = max(published, pub if isinstance(pub, str) else json_default(pub))
+            for asset in item["assets"].values():
+                if asset.get("file:size"):
+                    tally["files"] += 1
+                    tally["bytes"] += asset["file:size"]
+                    if asset.get("file:checksum"):
+                        tally["with_checksum"] += 1
+                        tally["checksum_bytes"] += asset["file:size"]
+        # PGC's items name a few files the bucket does not hold (404). Such an
+        # asset keeps the publisher's href, gets no file:size, and is listed in
+        # the summary. More than a handful means a stale or partial listing.
+        if len(missing) > MAX_MISSING:
+            raise SystemExit(f"{len(missing)} asset hrefs not in the listing, e.g. {missing[:5]}")
+        for m in missing:
+            print(f"warning: asset not in the bucket: {m}")
+        # One order for a full build and an update: by cell, then id.
+        for part, rows in rows_by_part.items():
+            rows.sort()
+            (tmp / f"{part}.ndjson").write_text("".join(r[2] + "\n" for r in rows))
+        del rows_by_part
+        files = sorted(tmp.glob("*.ndjson"))
+        schema = sga.InferredSchema()
+        schema.update_from_json(files)
+        arrow_schema = schema.inner
+        def write_all(keep: bool) -> dict:
+            parts = {}
+            for f in files:
+                part = f.stem
+                dst = a.out / index_file(part)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                old = a.update_from / dst.relative_to(a.out) if a.update_from else None
+                if keep and old is not None and part not in touched and old.exists():
+                    # Same rows as published: keep the published bytes, so the
+                    # sync uploads only partitions whose rows changed.
+                    shutil.copyfile(old, dst)
+                else:
+                    reader = sga.parse_stac_ndjson_to_arrow(f, schema=arrow_schema)
+                    sga.to_parquet(reader, dst, compression="zstd")
+                    if a.update_from:
+                        touched.add(part)
+                rows = pq.ParquetFile(dst).metadata.num_rows
+                if rows != counts[part]:
+                    raise SystemExit(f"{dst}: {rows} rows, expected {counts[part]}")
+                parts[part] = {"rows": rows, "size": dst.stat().st_size,
+                               "sha256": hashlib.sha256(dst.read_bytes()).hexdigest()}
+            return parts
+
+        parts = write_all(keep=True)
+        # A kept partition must still read as one table with the rewritten
+        # ones. If the new rows brought a field the old schema lacked, the
+        # kept partitions are rewritten too (and so uploaded again).
+        if a.update_from and schemas_differ(a.out, parts):
+            print("the update changed the index schema: rewriting every partition")
+            parts = write_all(keep=False)
+            if schemas_differ(a.out, parts):
+                raise SystemExit("partitions disagree on their schema after a full rewrite")
+    total = sum(p["rows"] for p in parts.values())
+    on_disk = duckdb.connect().execute(
+        f"select count(*) from read_parquet('{a.out}/**/*.parquet', hive_partitioning = false)").fetchone()[0]
+    if total != len(ids) or on_disk != len(ids):
+        raise SystemExit(f"partitions hold {total} ({on_disk} on disk) rows of {len(ids)} items")
+    summary = {"rows": len(ids), "partitions": parts, "newest_published": published[:10],
+               "assets": dict(tally), "relative_hrefs_resolved": RESOLVED["assets"],
+               "missing_assets": sorted(missing)}
+    if a.update_from:
+        summary["touched"] = sorted(touched & set(parts))
+    a.summary.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
+    print(a.out, len(ids), "rows,", len(parts), "partitions")
+
+
+if __name__ == "__main__":
+    main()

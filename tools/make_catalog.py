@@ -1,0 +1,1012 @@
+#!/usr/bin/env python3
+"""Generate every STAC JSON file, style, README and AGENTS.md under catalog/.
+
+Inputs: tools/stats.json (measured by tools/compute_stats.py), the column
+schemas in tools/schemas.json (written by tools/compute_stats.py's sibling
+step, see tools/sync.py), and the constants in tools/pgc.py and below.
+
+Run it twice: the second run must change nothing.
+
+    python3 tools/make_catalog.py [--without-thumbnail]
+
+Each collection lists catalog/<project>/<collection>/thumbnail.png.
+`--without-thumbnail` leaves the asset out, for the first run, whose output
+the thumbnail renderer reads.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pgc import (ABOUT, ACK_POLICY, ACK_SERVICES, BUCKET_URL, CITATIONS, COLLECTIONS,  # noqa: E402
+                 CONTACT, LICENSE_URL, PRODUCTS_GUIDE, PROJECTS, PUBLIC, REMA_PAPER, REPO,
+                 S3_BASE, SLUG, STAC_API, STAC_ROOT, index_file)
+from columns import describe_columns  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+CATALOG = ROOT / "catalog"
+STATS = json.loads((ROOT / "tools" / "stats.json").read_text())
+SCHEMAS = json.loads((ROOT / "tools" / "schemas.json").read_text())
+BROWSER = "https://browser.portolan-sdi.org/#/external/"
+NO_THUMB = "--without-thumbnail" in sys.argv
+
+EXT = {
+    "portolan": "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "contacts": "https://stac-extensions.github.io/contacts/v1.0.0/schema.json",
+    "web-map-links": "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
+    "table": "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "partition": "https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json",
+    "file": "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+}
+PARQUET = "application/vnd.apache.parquet"
+COG = "image/tiff; application=geotiff; profile=cloud-optimized"
+STYLE_TYPE = "application/vnd.mapbox.style+json"
+PMTILES = "application/vnd.pmtiles"
+ATTRIBUTION = "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+FAQ_DIFF = ("The DEM strips are extracted from Vantor WorldView-1, WorldView-2 and WorldView-3 "
+            "imagery and correspond to specific times and dates, being especially valuable for "
+            "time-sensitive analyses. The mosaic tiles are most currently compiled using a "
+            "median-style mosaicking method, which provides the median value of elevations from "
+            "repeat strip DEMs at each pixel, with filtering applied to remove outliers.")
+FAQ_MOSAIC_USE = ("Mosaics are not intended for temporal research and are most valuable for "
+                  "visualizations and comprehensive coverage.")
+DECADES = ("2000s", "2010s", "2020s", "2030s")
+MOSAIC_METHOD = {"v4.1": "median-style", "v3.0": "manual selection", "v2.0": "median-style"}
+MOSAIC_RELEASED = {"v4.1": "July 2023", "v3.0": "September 2018", "v2.0": "October 2022"}
+S2S042_PUBLISHED = " to ".join(sorted({d for c in COLLECTIONS if c["version"] == "s2s042"
+                                       for d in STATS["collections"][c["id"]]["published"]}))
+
+
+def n(x: int) -> str:
+    return f"{x:,}"
+
+
+def tb(b: int) -> str:
+    return f"{b / 1e12:.1f} TB" if b >= 1e12 else f"{b / 1e9:.0f} GB"
+
+
+def browser(path: str) -> str:
+    return BROWSER + f"{PUBLIC}/{path}".removeprefix("https://")
+
+
+def nav_links(path: str, title: str) -> list[dict]:
+    return [
+        {"rel": "alternate", "href": browser(path), "type": "text/html",
+         "title": f"{title} in the Portolan data browser"},
+        {"rel": "vcs", "href": REPO, "type": "text/html", "title": "Source repository"},
+        {"rel": "issues", "href": f"{REPO}/issues", "type": "text/html", "title": "Issue tracker"},
+        {"rel": "about", "href": ABOUT, "type": "text/html",
+         "title": "Hosting page on Source Cooperative"},
+    ]
+
+
+def nav_line(path: str) -> str:
+    return (f"[Open in data browser]({browser(path)}) · [Source repository]({REPO}) · "
+            f"[Report a problem]({REPO}/issues) · [Hosting repository]({ABOUT})")
+
+
+CONTACTS = [{
+    "name": "Portolan Mirrors", "organization": "Portolan Mirrors",
+    "emails": [{"value": CONTACT}],
+    "links": [{"rel": "about", "href": ABOUT, "type": "text/html"}],
+    "roles": ["host", "maintainer"],
+}]
+
+
+def providers(project: str) -> list[dict]:
+    out = [{"name": "Polar Geospatial Center, University of Minnesota",
+            "roles": ["producer", "processor", "licensor"], "url": "https://www.pgc.umn.edu",
+            "description": "Produced the DEMs with the SETSM software and publishes the COGs, "
+                           "the static STAC catalog and the STAC API."}]
+    if project == "rema":
+        out.append({"name": "Byrd Polar and Climate Research Center, The Ohio State University",
+                    "roles": ["producer"], "url": "https://byrd.osu.edu",
+                    "description": "REMA partner: PGC's acknowledgement policy credits REMA DEMs "
+                                   "to the Byrd Polar and Climate Research Center and PGC."})
+    out.append({"name": "Vantor (formerly Maxar)", "roles": ["producer"],
+                "url": "https://vantor.com",
+                "description": "Collected the WorldView and GeoEye stereo imagery the DEMs are "
+                               "extracted from. The publisher's STAC lists it as `maxar`."})
+    out.append({"name": "Portolan Mirrors", "roles": ["host"], "url": ABOUT, "email": CONTACT,
+                "description": "Maintains this catalog: the item indexes, overviews, footprint "
+                               "tiles, STAC metadata and documentation. It hosts no DEM."})
+    return out
+
+
+def file_info(path: Path) -> dict:
+    data = path.read_bytes()
+    return {"file:size": len(data), "file:checksum": "1220" + hashlib.sha256(data).hexdigest()}
+
+
+def write_json(path: Path, obj: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
+
+
+def bbox_polygon(b: list[float]) -> dict:
+    x0, y0, x1, y1 = b
+    return {"type": "Polygon",
+            "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
+
+
+def title_of(c: dict) -> str:
+    p = PROJECTS[c["project"]]["title"]
+    if c["kind"] == "strips":
+        return f"{p} DEM strips, version {c['version']}, {c['res']}"
+    return f"{p} DEM mosaic {c['version']}, {c['res']}"
+
+
+def cpath(c: dict) -> str:
+    return f"{c['project']}/{c['id']}"
+
+
+def glob_of(c: dict) -> str:
+    if c["kind"] == "strips":
+        return f"{S3_BASE}/{cpath(c)}/index/year=*/items.parquet"
+    return f"{S3_BASE}/{cpath(c)}/index/tiles.parquet"
+
+
+def https_index(c: dict, part: str = "all") -> str:
+    if part == "all":
+        return f"{PUBLIC}/{cpath(c)}/index/tiles.parquet"
+    return f"{PUBLIC}/{cpath(c)}/index/{part}/items.parquet"
+
+
+def decade(year: str) -> str:
+    return year[:3] + "0s"
+
+
+# ---------------------------------------------------------------- styles
+
+YEAR_COLORS = [(2010, "#fde725"), (2014, "#a0da39"), (2018, "#4ac16d"), (2021, "#1fa187"),
+               (2023, "#277f8e"), (2024, "#365c8d"), (2025, "#46327e")]
+MATCHTAG_STEPS = [(0.6, "#fee08b"), (0.8, "#d9ef8b"), (0.9, "#91cf60"), (0.95, "#1a9850")]
+
+
+def strip_styles(c: dict, st: dict) -> dict:
+    ov = {"type": "raster", "url": f"cog://{PUBLIC}/{cpath(c)}/overview.tif", "tileSize": 256,
+          "maxzoom": 6, "attribution": ATTRIBUTION}
+    fp = {"type": "vector", "url": "pmtiles://../footprints.pmtiles", "attribution": ATTRIBUTION}
+    years = sorted(int(y) for y in st["footprints"]["years"])
+    year_expr: list = ["step", ["get", "year"], "#440154"]
+    for y, col in YEAR_COLORS:
+        if years[0] < y <= years[-1]:
+            year_expr += [y, col]
+    q_expr: list = ["step", ["get", "matchtag"], "#d73027"]
+    for v, col in MATCHTAG_STEPS:
+        q_expr += [v, col]
+
+    def body(name, expr):
+        return {"version": 8, "name": name,
+                "sources": {"density": ov, "strips": fp},
+                "layers": [
+                    {"id": "density", "type": "raster", "source": "density", "maxzoom": 7,
+                     "paint": {"raster-opacity": 0.9, "raster-resampling": "nearest"}},
+                    {"id": "strips", "type": "fill", "source": "strips", "source-layer": "strips",
+                     "minzoom": 6,
+                     "paint": {"fill-color": expr, "fill-opacity": 0.35,
+                               "fill-outline-color": "rgba(0,0,0,0.4)"}},
+                ]}
+    return {
+        "acquisition-year": ("Strip density, then strips by acquisition year",
+                             body("Strip density, then strips by acquisition year", year_expr),
+                             "Below zoom 7, the overview COG: how many strips cover each 2.4 km "
+                             "pixel. From zoom 6, each strip footprint is coloured by the year "
+                             "of its stereo pair (`year`)."),
+        "matchtag-density": ("Strip density, then strips by match-point density",
+                             body("Strip density, then strips by match-point density", q_expr),
+                             "Below zoom 7, the strip-density overview. From zoom 6, each strip "
+                             "is coloured by `matchtag`, the share of its valid pixels that SETSM "
+                             "matched rather than interpolated. PGC recommends filtering on this "
+                             "field for the highest quality strips."),
+    }
+
+
+def mosaic_styles(c: dict) -> dict:
+    src = {"type": "raster", "url": f"cog://{PUBLIC}/{cpath(c)}/overview.tif", "tileSize": 256,
+           "maxzoom": 6, "attribution": ATTRIBUTION}
+    return {"shaded-relief": ("Shaded relief tinted by elevation", {
+        "version": 8, "name": "Shaded relief tinted by elevation",
+        "sources": {"relief": src},
+        "layers": [{"id": "relief", "type": "raster", "source": "relief"}],
+    }, "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height "
+       "above the WGS84 ellipsoid from dark blue at sea level through grey to yellow at the "
+       "highest ground (a cividis-like ramp). Needs maplibre-cog-protocol for cog:// sources.")}
+
+
+# ---------------------------------------------------------------- items
+
+def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
+    """One item per year partition, grouped in decade subcatalogs."""
+    by_dec: dict[str, list] = {}
+    for key, p in sorted(st["partitions"].items()):
+        year = key.split("=")[1]
+        by_dec.setdefault(decade(year), []).append((year, p))
+    keep = {d for d in by_dec}
+    for d in DECADES:
+        if d not in keep and (cdir / d).exists():
+            shutil.rmtree(cdir / d)
+    child_links = []
+    for dec, years in sorted(by_dec.items()):
+        ddir = cdir / dec
+        keep_items = {f"year-{y}" for y, _ in years}
+        for old in ddir.glob("year-*"):
+            if old.name not in keep_items:
+                shutil.rmtree(old)
+        links = []
+        for year, p in years:
+            iid = f"year-{year}"
+            item = {
+                "type": "Feature", "stac_version": "1.1.0",
+                "stac_extensions": [EXT["file"], EXT["table"]],
+                "id": iid, "collection": c["id"], "bbox": p["bbox"],
+                "geometry": bbox_polygon(p["bbox"]),
+                "properties": {
+                    "title": f"{title_of(c)}: strips acquired in {year}",
+                    "description": (
+                        f"The index partition for {year}: {n(p['rows'])} strip DEM segments "
+                        f"whose stereo pair was acquired between {p['start'][:10]} and "
+                        f"{p['end'][:10]}. Each row is the publisher's STAC item and links the "
+                        "segment's COGs in PGC's bucket. The rows are in OGC:CRS84; the COGs are "
+                        f"in {PROJECTS[c['project']]['crs_name']}."),
+                    "datetime": None,
+                    "start_datetime": p["start"], "end_datetime": p["end"],
+                    "table:row_count": p["rows"],
+                    "table:primary_geometry": "geometry",
+                    "table:columns": describe_columns(c, SCHEMAS[c["id"]]),
+                },
+                "links": [
+                    {"rel": "root", "href": "../../../../catalog.json", "type": "application/json"},
+                    {"rel": "parent", "href": "../catalog.json", "type": "application/json"},
+                    {"rel": "collection", "href": "../../collection.json", "type": "application/json"},
+                ],
+                "assets": {"data": {
+                    "href": f"../../index/year={year}/items.parquet", "type": PARQUET,
+                    "roles": ["data"],
+                    "title": f"Strip index partition, {year} (STAC-GeoParquet)",
+                    "description": f"One row per strip DEM segment acquired in {year}, with the "
+                                   "publisher's item fields, the URLs of its files, and their "
+                                   "sizes and (where S3 holds them as one part) MD5 checksums.",
+                    "file:size": p["file_size"], "file:checksum": p["file_checksum"]}},
+            }
+            write_json(ddir / iid / f"{iid}.json", item)
+            links.append({"rel": "item", "href": f"./{iid}/{iid}.json",
+                          "type": "application/geo+json", "title": f"Strips acquired in {year}"})
+        rows = sum(p["rows"] for _, p in years)
+        desc = (f"The year partitions of the {title_of(c)} index for the {dec}: "
+                f"{n(rows)} strips in {len(years)} years. Each item is one year's "
+                "STAC-GeoParquet file.")
+        sub = {
+            "type": "Catalog", "stac_version": "1.1.0", "stac_extensions": [EXT["portolan"]],
+            "id": f"{c['id']}-{dec}",
+            "title": f"{title_of(c)}: {dec}",
+            "description": desc,
+            "updated": st["synced"],
+            "links": [
+                {"rel": "root", "href": "../../../catalog.json", "type": "application/json"},
+                {"rel": "parent", "href": "../collection.json", "type": "application/json"},
+                {"rel": "describedby", "href": "./README.md", "type": "text/markdown",
+                 "title": f"{dec} README"},
+                {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
+                 "title": f"{dec} agent guide"},
+                *links,
+            ],
+        }
+        write_json(ddir / "catalog.json", sub)
+        table = "\n".join(f"| {y} | {n(p['rows'])} | `../index/year={y}/items.parquet` |"
+                          for y, p in years)
+        (ddir / "README.md").write_text(
+            f"# {title_of(c)}: {dec}\n\n{desc}\n\n| Year | Strips | Partition |\n|---|---:|---|\n"
+            f"{table}\n\nThe [collection README](../README.md) describes the strips and how to "
+            "query them.\n")
+        (ddir / "AGENTS.md").write_text(
+            f"# {title_of(c)}: {dec}, agent guide\n\nThis folder only groups the year items of "
+            f"the {dec}. Query all years at once instead of item by item: "
+            f"`{glob_of(c)}`, as the [collection agent guide](../AGENTS.md) shows. "
+            f"The counts per year, measured from the partitions:\n\n| Year | Strips |\n|---|---:|\n"
+            + "\n".join(f"| {y} | {n(p['rows'])} |" for y, p in years) + "\n")
+        child_links.append({"rel": "child", "href": f"./{dec}/catalog.json",
+                            "type": "application/json", "title": f"Strips acquired in the {dec}"})
+    return child_links
+
+
+def mosaic_data(c: dict, st: dict, cdir: Path) -> dict:
+    """A mosaic's index is one file, so it is a collection asset, not an item."""
+    if (cdir / "tiles").exists():
+        shutil.rmtree(cdir / "tiles")
+    p = st["partitions"]["all"]
+    return {"href": "./index/tiles.parquet", "type": PARQUET, "roles": ["data"],
+            "title": "Tile index (STAC-GeoParquet)",
+            "description": "One row per mosaic tile, with the publisher's item fields, the URLs of "
+                           "its files, and their sizes and (where S3 holds them as one part) MD5 "
+                           "checksums.",
+            "file:size": p["file_size"], "file:checksum": p["file_checksum"]}
+
+
+# ---------------------------------------------------------------- collections
+
+def coll_description(c: dict, st: dict) -> str:
+    proj = PROJECTS[c["project"]]
+    a = st["assets"]
+    if c["kind"] == "strips":
+        what = (f"An index of the {n(st['rows'])} {proj['title']} strip DEM segments of version "
+                f"{c['version']} that PGC has published as open data, one row per segment, as "
+                "STAC-GeoParquet. A strip is a 2 m digital surface model extracted from one "
+                "stereo pair of Vantor satellite images, so it keeps that pair's acquisition "
+                f"date: the strips here run from {st['start'][:10]} to {st['end'][:10]}. ")
+    else:
+        what = (f"An index of the {n(st['rows'])} tiles of the {proj['title']} DEM mosaic "
+                f"{c['version']} at {c['res']}, one row per tile, as STAC-GeoParquet. A mosaic "
+                "tile combines many strip DEMs of different dates into one surface "
+                f"({MOSAIC_METHOD[c['version']]} method). ")
+    if c["project"] == "earthdem":
+        what += ("This is only the publicly released part of EarthDEM, around the Great Lakes of "
+                 "North America; PGC restricts the rest. ")
+    return (what + f"Each row links the files in PGC's public AWS bucket ({n(a['files'])} files, "
+            f"{tb(a['bytes'])}); nothing is copied. The index is split into "
+            + ("one Hive partition per acquisition year. " if c["kind"] == "strips" else "one file. ")
+            + f"Query it at `{glob_of(c)}`. Read [AGENTS.md](AGENTS.md) for the columns and "
+            "working queries.")
+
+
+def make_collection(c: dict) -> dict:
+    st = STATS["collections"][c["id"]]
+    proj = PROJECTS[c["project"]]
+    cdir = CATALOG / cpath(c)
+    strips = c["kind"] == "strips"
+    styles = strip_styles(c, st) if strips else mosaic_styles(c)
+    default = "acquisition-year" if strips else "shaded-relief"
+    for old in (cdir / "styles").glob("*.json"):
+        if old.stem not in styles:
+            old.unlink()
+    for key, (_, body, desc) in styles.items():
+        write_json(cdir / "styles" / f"{key}.json", {**body, "metadata": {"description": desc}})
+    children = strip_items(c, st, cdir) if strips else []
+    assets = {} if strips else {"data": mosaic_data(c, st, cdir)}
+    if not NO_THUMB:
+        thumb = cdir / "thumbnail.png"
+        if not thumb.exists():
+            raise SystemExit(f"{thumb} is missing: render it, or pass --without-thumbnail")
+        assets["thumbnail"] = {
+            "href": "./thumbnail.png", "type": "image/png", "roles": ["thumbnail"],
+            "title": "Overview of the collection",
+            "description": "The default style at the full extent of the collection, over a basemap.",
+            **file_info(thumb)}
+    ov = st["overview"]
+    if strips:
+        ov_title = "Strip density overview (COG, built from the index)"
+        ov_desc = ("How many strip footprints cover each pixel, in Web Mercator at zoom 6 "
+                   "(2,446 m pixels), as an 8-bit RGBA COG. Colours step at 1, 2, 4, 8, 16, 32 "
+                   "and 64 strips; transparent where no strip falls.")
+    else:
+        ov_title = "Shaded relief overview (COG, built from the 32 m mosaic)"
+        ov_desc = ("Hillshade of the mosaic version, tinted by elevation, in Web Mercator at "
+                   "zoom 6 (2,446 m pixels), as an 8-bit RGBA COG. Built from the internal "
+                   f"overview levels of PGC's {c['version']} 32 m tiles; the same image serves "
+                   "the 2, 10 and 32 m collections of this version. Web Mercator stops at 85.05 "
+                   "degrees, so the area poleward of it is not shown.")
+    assets["overview"] = {"href": "./overview.tif", "type": COG, "roles": ["visual", "overview"],
+                          "title": ov_title, "description": ov_desc,
+                          "start_datetime": st["start"], "end_datetime": st["end"],
+                          "file:size": ov["file_size"], "file:checksum": ov["file_checksum"]}
+    if strips:
+        fp = st["footprints"]
+        assets["footprints"] = {
+            "href": "./footprints.pmtiles", "type": PMTILES, "roles": ["visual"],
+            "title": "Strip footprints (PMTiles, built from the index)",
+            "description": "Vector tiles, layer `strips`, zooms 3 to 9: one polygon per strip with "
+                           "`id`, `year`, `sensor`, `valid_pct` and `matchtag`. Dense areas drop "
+                           "some footprints at low zooms.",
+            "file:size": fp["file_size"], "file:checksum": fp["file_checksum"]}
+    for key, (title, _, desc) in styles.items():
+        assets[f"style-{key}"] = {
+            "href": f"./styles/{key}.json", "type": STYLE_TYPE,
+            "roles": ["style", "default"] if key == default else ["style"],
+            "title": title, "description": desc,
+            **file_info(cdir / "styles" / f"{key}.json")}
+    cite_text, doi = CITATIONS.get((c["project"], c["kind"]), (None, None))
+    links = [
+        {"rel": "root", "href": "../../catalog.json", "type": "application/json"},
+        {"rel": "parent", "href": "../catalog.json", "type": "application/json"},
+        {"rel": "self", "href": f"{PUBLIC}/{cpath(c)}/collection.json", "type": "application/json"},
+        {"rel": "describedby", "href": "./README.md", "type": "text/markdown",
+         "title": "Collection README"},
+        {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
+         "title": "Collection agent guide"},
+        {"rel": "via", "href": proj["page"], "type": "text/html",
+         "title": f"{proj['title']} on the Polar Geospatial Center's site"},
+        {"rel": "canonical", "href": c["upstream_json"], "type": "application/json",
+         "title": "This collection in the publisher's static STAC catalog"},
+        {"rel": "related", "href": f"{STAC_API}/collections/{c['api_id']}", "type": "application/json",
+         "title": f"This collection in the publisher's STAC API (id {c['api_id']})"},
+        {"rel": "related", "href": PRODUCTS_GUIDE, "type": "text/html",
+         "title": "PGC DEM products guide: versions, methods, file and field definitions"},
+        {"rel": "license", "href": LICENSE_URL, "type": "text/html",
+         "title": "Creative Commons Attribution 4.0 International"},
+    ]
+    if doi:
+        links.append({"rel": "cite-as", "href": doi, "type": "text/html",
+                      "title": "Dataset citation (Harvard Dataverse)"})
+    if strips:
+        links.append({"rel": "pmtiles", "href": "./footprints.pmtiles", "type": PMTILES,
+                      "title": "Strip footprints", "pmtiles:layers": ["strips"]})
+    links += nav_links(f"{cpath(c)}/collection.json", title_of(c))
+    links += children
+    keys = ([{"name": "year", "type": "int32",
+              "description": "Year of the strip's `datetime`, the acquisition of its stereo pair. "
+                             "In the path only; DuckDB adds it with `hive_partitioning = true`."}]
+            if strips else [])
+    coll = {
+        "type": "Collection", "stac_version": "1.1.0",
+        "stac_extensions": [EXT["portolan"], EXT["table"], EXT["partition"], EXT["file"],
+                            EXT["contacts"], EXT["web-map-links"]],
+        "id": c["id"], "title": title_of(c),
+        "description": coll_description(c, st),
+        "license": "CC-BY-4.0",
+        "keywords": [proj["title"], "DEM", "DSM", "elevation", "stereo photogrammetry", "SETSM",
+                     "strips" if strips else "mosaic", "COG", "STAC", "GeoParquet"]
+                    + (["Arctic"] if c["project"] == "arcticdem" else
+                       ["Antarctica"] if c["project"] == "rema" else ["Great Lakes"]),
+        "providers": providers(c["project"]),
+        "contacts": CONTACTS,
+        "attribution": ATTRIBUTION,
+        "extent": {"spatial": {"bbox": [st["bbox"]]},
+                   "temporal": {"interval": [[st["start"], st["end"]]]}},
+        "updated": st["synced"],
+        "pgc:source_published": st["newest_published"],
+        "gsd": int(c["res"].rstrip("m")),
+        "partition:scheme": "hive",
+        "partition:strategy": "attribute",
+        "partition:keys": keys,
+        "partition:file_count": len(st["partitions"]),
+        "partition:glob": glob_of(c),
+        "table:row_count": st["rows"],
+        "table:primary_geometry": "geometry",
+        "table:columns": describe_columns(c, SCHEMAS[c["id"]]),
+        "item_assets": {"data": {"type": PARQUET, "roles": ["data"],
+                                 "title": "Index partition (STAC-GeoParquet)"}},
+        "assets": assets,
+        "links": links,
+    }
+    if not strips:
+        # One file: not partitioned.
+        for k in [k for k in coll if k.startswith("partition:")]:
+            del coll[k]
+        coll["stac_extensions"].remove(EXT["partition"])
+        coll["stac_extensions"].remove(EXT["web-map-links"])
+        del coll["item_assets"]
+    write_json(cdir / "collection.json", coll)
+    (cdir / "README.md").write_text(coll_readme(c, coll, st, styles))
+    (cdir / "AGENTS.md").write_text(coll_agents(c, st))
+    return coll
+
+
+# ---------------------------------------------------------------- catalogs
+
+def make_project(project: str, colls: list[dict]) -> dict:
+    proj = PROJECTS[project]
+    pdir = CATALOG / project
+    mine = [c for c in COLLECTIONS if c["project"] == project]
+    desc = {
+        "arcticdem": ("ArcticDEM: 2 m digital surface models of all land north of 60 degrees "
+                      "north, including Greenland, Alaska (2007 to May 2022) and Kamchatka, from "
+                      "the Polar Geospatial Center. Time-stamped strips, and mosaics at 2, 10 and "
+                      "32 m."),
+        "rema": ("REMA, the Reference Elevation Model of Antarctica: 2 m digital surface models of "
+                 "98% of the Antarctic continental landmass and subantarctic islands, from the "
+                 "Byrd Polar and Climate Research Center and the Polar Geospatial Center. "
+                 "Time-stamped strips, and mosaics at 2, 10 and 32 m."),
+        "earthdem": ("EarthDEM: 2 m strip digital surface models between about 60 degrees north "
+                     "and 60 degrees south, from the Polar Geospatial Center. Only the publicly "
+                     "released strips, around the Great Lakes of North America, are here; PGC "
+                     "restricts the rest to eligible US federal users."),
+    }[project]
+    cat = {
+        "type": "Catalog", "stac_version": "1.1.0", "stac_extensions": [EXT["portolan"]],
+        "id": f"{SLUG}-{project}",
+        "title": proj["title"], "description": desc + " Read [AGENTS.md](AGENTS.md) first.",
+        "updated": max(STATS["collections"][c["id"]]["synced"] for c in mine),
+        "links": [
+            {"rel": "root", "href": "../catalog.json", "type": "application/json"},
+            {"rel": "parent", "href": "../catalog.json", "type": "application/json"},
+            {"rel": "describedby", "href": "./README.md", "type": "text/markdown",
+             "title": f"{proj['title']} README"},
+            {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
+             "title": f"{proj['title']} agent guide"},
+            {"rel": "via", "href": proj["page"], "type": "text/html",
+             "title": f"{proj['title']} on the Polar Geospatial Center's site"},
+            {"rel": "canonical", "href": f"{BUCKET_URL}/{project}.json", "type": "application/json",
+             "title": f"{proj['title']} in the publisher's static STAC catalog"},
+            *nav_links(f"{project}/catalog.json", proj["title"]),
+            *[{"rel": "child", "href": f"./{c['id']}/collection.json", "type": "application/json",
+               "title": title_of(c)} for c in mine],
+        ],
+    }
+    write_json(pdir / "catalog.json", cat)
+    rows = ["| Collection | Holds | Period | Linked data |", "|---|---|---|---|"]
+    for c in mine:
+        st = STATS["collections"][c["id"]]
+        unit = "strips" if c["kind"] == "strips" else "tiles"
+        rows.append(f"| [{title_of(c)}]({c['id']}/README.md) | {n(st['rows'])} {unit} | "
+                    f"{st['start'][:10]} to {st['end'][:10]} | {tb(st['assets']['bytes'])} |")
+    readme = f"""# {proj['title']}
+
+{nav_line(f'{project}/catalog.json')}
+
+> Agents and scripts: read [AGENTS.md](AGENTS.md) first.
+
+{desc}
+
+{"\n".join(rows)}
+
+{STRIPS_VS_MOSAICS}
+
+See the [catalog README](../README.md) for versions, licence, acknowledgement and how the catalog
+stays current.
+"""
+    (pdir / "README.md").write_text(readme)
+    (pdir / "AGENTS.md").write_text(f"""# AGENTS.md: {proj['title']}
+
+The {proj['title']} collections of this catalog. Each one indexes one product of the Polar
+Geospatial Center (PGC) as STAC-GeoParquet and links the COGs in PGC's bucket.
+
+| Collection id | Index (`partition:glob`) |
+|---|---|
+""" + "\n".join(f"| [`{c['id']}`]({c['id']}/AGENTS.md) | `{glob_of(c)}` |" for c in mine) + """
+
+Pick the collection, then read its AGENTS.md. Strips are dated single-pair DEMs for change over
+time; mosaics are one seamless surface per version and resolution. The newest strip version and
+the newest mosaic version supersede the older ones, which stay listed because PGC still serves
+them.
+""")
+    return cat
+
+
+S2S042_CLAIMS = "\n".join(
+    f"""<!-- Most {c['id']} strips were acquired in 2024 or 2025:
+SELECT count(*) FROM read_parquet('{glob_of(c)}', hive_partitioning = false)
+HAVING count(*) FILTER (WHERE year(datetime) IN (2024, 2025)) * 2 <= count(*)
+-->""" for c in COLLECTIONS if c["version"] == "s2s042")
+
+
+STRIPS_VS_MOSAICS = f"""## Strips and mosaics
+
+PGC publishes two kinds of DEM. Its [products guide]({PRODUCTS_GUIDE}) explains the difference:
+"{FAQ_DIFF}" It adds: "{FAQ_MOSAIC_USE}"
+
+- **Strips** are 2 m only. Each strip DEM segment comes from one stereo pair and has its
+  acquisition time, a match-point raster (`matchtag`), a quality bitmask (`mask`), a 10 m
+  hillshade and metadata text files. Use them to measure change between dates. The guide says
+  strips are not registered to altimetry (no ground control).
+- **Mosaics** are tiles built from the whole stack of strips. They come at 2 m (50 by 50 km
+  subtiles) and at 10 m and 32 m (100 by 100 km tiles), with rasters of the median absolute
+  deviation, the count of contributing DEMs and the date range of each pixel (from v4.1 and
+  REMA v2.0). Mosaics are registered and edited (water flattening, blunder filtering); see the
+  guide's methodology section.
+
+### Versions
+
+| Product | Version | PGC's release | Method | In this catalog |
+|---|---|---|---|---|
+| Strips, all projects | s2s042 | Not in the products guide yet; every item's `published` date is {S2S042_PUBLISHED} | Not described yet | ArcticDEM, REMA |
+| Strips, all projects | s2s041 | October 2022 | Data mask included, not applied; improved scene merging | ArcticDEM, REMA, EarthDEM |
+| ArcticDEM mosaic | v4.1 | July 2023 | Median-style | 2, 10, 32 m |
+| ArcticDEM mosaic | v3.0 | September 2018 | Manual selection | 2, 10, 32 m |
+| REMA mosaic | v2.0 | October 2022 | Median-style | 2, 10, 32 m |
+
+The guide says: "Current DEM strips supercede all previous versions." It was written before
+s2s042, a new release in PGC's bucket and STAC that the guide does not yet describe. Most of its
+strips were acquired in 2024 and 2025 (see each strip collection's partitions), so it adds recent
+strips rather than reprocessing s2s041, and both are mirrored. PGC still serves ArcticDEM mosaic
+v3.0 beside v4.1, so both are mirrored too.
+{S2S042_CLAIMS}"""
+
+
+def make_root(projects: list[dict]) -> None:
+    total = sum(STATS["collections"][c["id"]]["assets"]["bytes"] for c in COLLECTIONS)
+    files = sum(STATS["collections"][c["id"]]["assets"]["files"] for c in COLLECTIONS)
+    desc = (f"A Portolan catalog of the Polar Geospatial Center's open digital elevation models: "
+            "ArcticDEM, REMA (Antarctica) and the public part of EarthDEM. It covers "
+            f"{len(COLLECTIONS)} products: 2 m time-stamped strip DEMs and seamless mosaics at 2, 10 "
+            f"and 32 m. The {n(files)} files ({tb(total)}) stay in PGC's AWS bucket. This catalog "
+            "adds STAC-GeoParquet indexes of PGC's own STAC items, overviews, strip footprints and "
+            "documentation. Read [AGENTS.md](AGENTS.md) before you query.")
+    root = {
+        "type": "Catalog", "stac_version": "1.1.0",
+        "stac_extensions": [EXT["portolan"], EXT["contacts"]],
+        "id": SLUG, "title": "PGC open DEMs: ArcticDEM, REMA and EarthDEM",
+        "description": desc,
+        "keywords": ["DEM", "DSM", "elevation", "Arctic", "Antarctica", "ArcticDEM", "REMA",
+                     "EarthDEM", "Polar Geospatial Center"],
+        "contacts": CONTACTS,
+        "updated": STATS["synced"],
+        "links": [
+            {"rel": "root", "href": "./catalog.json", "type": "application/json",
+             "title": "PGC open DEMs"},
+            {"rel": "self", "href": f"{PUBLIC}/catalog.json", "type": "application/json",
+             "title": "PGC open DEMs"},
+            {"rel": "describedby", "href": "./README.md", "type": "text/markdown",
+             "title": "Catalog README"},
+            {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
+             "title": "Catalog agent guide"},
+            {"rel": "icon", "href": "./_assets/icon.png", "type": "image/png",
+             "title": "Catalog icon"},
+            {"rel": "via", "href": "https://www.pgc.umn.edu/data/", "type": "text/html",
+             "title": "Polar Geospatial Center data"},
+            {"rel": "canonical", "href": STAC_ROOT, "type": "application/json",
+             "title": "The publisher's static STAC catalog"},
+            {"rel": "license", "href": LICENSE_URL, "type": "text/html",
+             "title": "Creative Commons Attribution 4.0 International"},
+            *nav_links("catalog.json", "PGC open DEMs"),
+            *[{"rel": "child", "href": f"./{p['id'].removeprefix(SLUG + '-')}/catalog.json",
+               "type": "application/json", "title": p["title"]} for p in projects],
+        ],
+    }
+    write_json(CATALOG / "catalog.json", root)
+    (CATALOG / "README.md").write_text(root_readme(desc))
+
+
+# ---------------------------------------------------------------- docs
+
+def schema_table(c: dict) -> str:
+    rows = ["| Column | Type | Description |", "|---|---|---|"]
+    for col in describe_columns(c, SCHEMAS[c["id"]]):
+        rows.append(f"| `{col['name']}` | `{col['type']}` | {col['description']} |")
+    if c["kind"] == "strips":
+        rows.append("| `year` | `integer` | Hive partition key, from the path: the year of "
+                    "`datetime`. DuckDB adds it with `hive_partitioning = true`. |")
+    return "\n".join(rows)
+
+
+def partition_table(c: dict, st: dict) -> str:
+    rows = ["| Partition | Rows | First | Last | File |", "|---|---:|---|---|---|"]
+    for key, p in sorted(st["partitions"].items()):
+        name = "all tiles" if key == "all" else key
+        rows.append(f"| {name} | {n(p['rows'])} | {p['start'][:10]} | {p['end'][:10]} | "
+                    f"[{index_file(key).rsplit('/', 1)[-1]}]({https_index(c, key)}) ({p['file_size'] / 1e6:.1f} MB) |")
+    return "\n".join(rows)
+
+
+def queries(c: dict, st: dict) -> str:
+    g = glob_of(c)
+    if c["kind"] == "strips":
+        y = max(k.split("=")[1] for k in st["partitions"])
+        return f"""Count the strips per year, over all partitions:
+
+```sql
+INSTALL httpfs; LOAD httpfs;
+SET s3_region = 'us-west-2';
+SELECT year, count(*) AS strips
+FROM read_parquet('{g}', hive_partitioning = true)
+GROUP BY year ORDER BY year DESC LIMIT 5;
+```
+
+The best strips of {y} by match-point density, with the URL of each DEM COG and its size:
+
+```sql
+INSTALL httpfs; LOAD httpfs;
+SELECT id, datetime, "pgc:valid_area_matchtag_density" AS matchtag,
+       assets.dem.href AS dem, assets.dem."file:size" AS bytes
+FROM read_parquet('{https_index(c, f"year={y}")}')
+WHERE "pgc:valid_area_percent" > 0.9
+ORDER BY matchtag DESC LIMIT 5;
+```"""
+    return f"""The tiles that cover a point, with the URL of each DEM COG:
+
+```sql
+INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
+SET s3_region = 'us-west-2';
+SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
+FROM read_parquet('{g}')
+WHERE ST_Intersects(geometry, ST_Point({POINTS[c['project']][0]}, {POINTS[c['project']][1]}));
+```"""
+
+
+# A point inside each project's coverage, used in the recipes: Summit Station
+# on the Greenland ice sheet, and the South Pole region's edge near Mount Vinson.
+POINTS = {"arcticdem": (-38.46, 72.58), "rema": (-85.62, -78.52), "earthdem": (-83.0, 42.3)}
+
+
+def rasterio_recipe(c: dict, st: dict) -> str:
+    if not (c["project"] == "rema" and c["res"] == "32m"):
+        return ""
+    s = STATS.get("rasterio_check", {})
+    if not s:
+        return ""
+    return f"""
+### Read an elevation with rasterio
+
+Find the tile that covers a point in the index, then sample its DEM COG in place:
+
+<!-- no-test -->
+```python
+import duckdb, rasterio
+from rasterio.warp import transform
+
+lon, lat = {POINTS['rema'][0]}, {POINTS['rema'][1]}
+href = duckdb.sql(f\"\"\"
+  INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
+  SELECT assets.dem.href FROM read_parquet('{https_index(c)}')
+  WHERE ST_Intersects(geometry, ST_Point({{lon}}, {{lat}}))\"\"\").fetchall()[0][0]
+with rasterio.open(href) as src:
+    xs, ys = transform("EPSG:4326", src.crs, [lon], [lat])
+    print(href, next(src.sample([(xs[0], ys[0])]))[0])
+```
+
+Run on {s['date']}, it printed `{s['href']}` and `{s['value']}`: metres above the WGS84 ellipsoid.
+"""
+
+
+def missing_note(st: dict) -> str:
+    m = st.get("missing_assets", [])
+    if not m:
+        return ""
+    shown = "\n".join(f"  - <{h}>" for h in m[:10])
+    more = f"\n  - and {n(len(m) - 10)} more" if len(m) > 10 else ""
+    return (f"- {n(len(m))} asset href{'s' if len(m) > 1 else ''} in PGC's items name "
+            f"{'files' if len(m) > 1 else 'a file'} the bucket does not hold (HTTP 404). They keep "
+            f"the publisher's href and have no `file:size`:\n{shown}{more}\n")
+
+
+def coll_readme(c: dict, coll: dict, st: dict, styles: dict) -> str:
+    proj = PROJECTS[c["project"]]
+    strips = c["kind"] == "strips"
+    a = st["assets"]
+    cite_text, _ = CITATIONS.get((c["project"], c["kind"]), (None, None))
+    ack = proj["acknowledgement"]
+    cites = f"> {cite_text}" if cite_text else ""
+    if c["project"] == "rema":
+        cites += f"\n\nThe REMA paper:\n\n> {REMA_PAPER}"
+    product = (f"""Each row is one strip DEM segment: a 2 m digital surface model in metres above the
+WGS84 ellipsoid, from one stereo pair of WorldView or GeoEye images. The guide's naming key is
+`SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_<segment>`. Each segment has
+these files, linked from `assets`:
+
+| Asset | File | What it is (from PGC's guide) |
+|---|---|---|
+| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file |
+| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud |
+| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated |
+| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m |
+| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied |
+| `metadata` | `*_mdf.txt` | Metadata text file |
+| `readme` | `*_readme.txt` | File contents and data disclaimer |
+
+Strips are in {proj['crs_name']}. From s2s040 on, the strip DEM rasters are not masked: apply the
+`mask` bitmask yourself where you need the quality filter."""
+               if strips else
+               f"""Each row is one mosaic tile in {proj['crs_name']}: the DEM in metres above the WGS84
+ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
+`<tile>_<subtile>_<resolution>_<version>`. Files linked from `assets` (from PGC's guide):
+`dem` (32-bit elevation), `browse` or `hillshade` (10 m hillshade), `mad` (median absolute
+deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` and
+`maxdate` (earliest and latest contributing date, in days since 2000-01-01), `datamask` (1 where
+heights come purely from SETSM), and `metadata` (`*_meta.txt`). Version 3.0 has only `dem`,
+`browse` and `metadata`. Tiles are {'50 by 50 km subtiles' if c['res'] == '2m' else '100 by 100 km'}.""")
+    style_lines = "\n".join(f"- **{t}**{' (default)' if i == 0 else ''}: {d}"
+                            for i, (t, _, d) in enumerate(styles.values()))
+    return f"""# {coll['title']}
+
+{nav_line(f'{cpath(c)}/collection.json')}
+
+> Agents and scripts: read [AGENTS.md](AGENTS.md) first. It has the column quirks and
+> queries that were run against the published files.
+
+{coll['description'].split(' Read [AGENTS.md]')[0]}
+
+## What the data is
+
+{product}
+
+{STRIPS_VS_MOSAICS}
+
+## Quickstart
+
+{queries(c, st)}
+
+Open any linked COG with GDAL, rasterio or another COG reader. PGC's bucket allows anonymous
+reads, range requests and cross-origin requests from any origin.
+{rasterio_recipe(c, st)}
+## Checksums
+
+Each asset in the index carries `file:size`, from a listing of PGC's bucket. Where S3 holds the
+object as a single part, its ETag is the MD5 of the bytes, so the asset also carries that MD5 as
+`file:checksum` (multihash prefix `d50110`). Multipart objects have no digest from S3, and PGC's
+STAC carries none, so they have only `file:size`: hashing them would mean reading the whole
+{tb(a['bytes'])} here. Of the {n(a['files'])} linked files, {n(a['with_checksum'])} carry an MD5
+({tb(a['checksum_bytes'])}).
+
+## Visuals
+
+{style_lines}
+
+## Schema
+
+The index follows [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet): one row per
+publisher item, with its properties as top-level columns and `assets` and `links` as structs.
+Values are as PGC wrote them, plus `file:size` and `file:checksum` on each asset.
+
+{schema_table(c)}
+
+## Partitions
+
+{partition_table(c, st)}
+
+## Suitable uses
+
+{"- Measuring elevation change between dates: glacier thinning, permafrost thaw, landslides, volcanoes.\n- Choosing the best-quality strips over an area with `pgc:valid_area_matchtag_density` and `pgc:valid_area_percent`, as PGC's guide recommends.\n- Fetching only the COGs that cover an area of interest, instead of the whole archive." if strips else "- A seamless high-resolution surface for terrain analysis, orthorectification, mapping and visualization.\n- Judging per-pixel confidence with the `count` and `mad` rasters (v4.1 and REMA v2.0).\n- Fetching only the tiles that cover an area of interest."}
+
+## Not suitable for
+
+- Heights above sea level without conversion. All heights are relative to the WGS84 ellipsoid;
+  the guide explains the geoid conversion.
+- Bare-earth terrain. These are surface models: they include ice, snow, vegetation and buildings
+  as the satellite saw them, from all seasons.
+{"- Accurate absolute heights without your own registration. The guide says strips are not registered to altimetry." if strips else "- Change detection. In PGC's words: " + chr(34) + FAQ_MOSAIC_USE + chr(34)}
+
+## Known limitations
+
+- Absolute horizontal and vertical accuracy have not been verified, PGC's guide says.
+- Footprints that cross the antimeridian are split into two polygons, and their `bbox` then spans
+  -180 to 180 degrees of longitude.
+{"- Alaska strips acquired from June 2022 on are not public, because of the licence of the source imagery (EOCL)." if c["project"] == "arcticdem" else ""}
+{"- Strip items carry `null` projection fields (`proj:code`, `proj:shape` and others) at item level; the real values are on the assets." if c["version"] == "s2s042" else ""}
+
+{missing_note(st)}
+## Provenance
+
+`tools/list_bucket.py` listed PGC's bucket (key, size, ETag). `tools/fetch_items.py` read every
+item JSON of PGC's [static STAC]({c['upstream_json']}), one geocell or supertile catalog at a time,
+and `tools/build_index.py` converted them with
+[stac-geoparquet](https://github.com/stac-utils/stac-geoparquet), adding `file:size` and
+`file:checksum` from the listing. Two other changes: a `null` `proj:geometry` is dropped
+(stac-geoparquet cannot encode it), and an asset href written relative to its item JSON (`./<file>`)
+is made absolute against the item's `self` link, so it still names PGC's file. The build fails if an
+id repeats, if more than 20 asset hrefs are not objects in the bucket, or if the partitions do not
+add up to the items read. The newest `published`
+date among the items is {st['newest_published']}. The overview and footprints are built from the
+index and PGC's own mosaic VRTs by `tools/make_overview.py` and `tools/build_footprints.py`. The
+scripts are in the [source repository]({REPO}).
+
+## How this catalog stays current
+
+A [daily job]({REPO}/blob/main/.github/workflows/sync.yml) lists the top level of each product
+prefix in PGC's bucket, where the per-cell STAC catalogs sit, and compares their ETags with the
+state of the last sync. It rebuilds only the collections whose cells changed, and in them only the
+cells that changed, then publishes the new partitions before the metadata. See the
+[source repository's README]({REPO}#how-this-mirror-stays-current).
+
+## Licence, acknowledgement and citation
+
+CC BY 4.0 ([legal code]({LICENSE_URL})), as PGC's STAC and its
+[products guide]({PRODUCTS_GUIDE}) state. PGC's [acknowledgement policy]({ACK_POLICY}) requires an
+acknowledgement in any published work. For these DEMs:
+
+> {ack or ACK_SERVICES}
+
+{"For any data access through PGC:" if ack else ""}
+
+{"> " + ACK_SERVICES if ack else ""}
+
+For figures, the policy asks for: "{ATTRIBUTION}" Cite the dataset as:
+
+{cites}
+
+Contact for this catalog: {CONTACT}.
+"""
+
+
+def coll_agents(c: dict, st: dict) -> str:
+    strips = c["kind"] == "strips"
+    g = glob_of(c)
+    y = max(k.split("=")[1] for k in st["partitions"]) if strips else None
+    cell = "pgc:geocell" if strips else "pgc:supertile"
+    claim = (f"""<!-- Every row's year partition matches the year of its datetime:
+SELECT id FROM read_parquet('{g}', hive_partitioning = true) WHERE year <> year(datetime) LIMIT 1
+-->
+<!-- datetime equals start_datetime in every row:
+SELECT id FROM read_parquet('{g}', hive_partitioning = false) WHERE datetime IS DISTINCT FROM start_datetime LIMIT 1
+-->""" if strips else f"""<!-- Every row is a {c['res']} tile of version {c['version'][1:]}:
+SELECT id FROM read_parquet('{g}') WHERE gsd <> {c['res'].rstrip('m')} OR "pgc:release_version" <> '{c['version'][1:]}' LIMIT 1
+-->""")
+    return f"""# AGENTS.md: {title_of(c)}
+
+STAC-GeoParquet index of PGC's `{c['api_id']}` collection: one row per {'strip DEM segment' if strips else 'mosaic tile'},
+the publisher's STAC item with `file:size` and `file:checksum` added to each asset. The DEMs are
+not copied: read the hrefs in `assets` and open the COGs in PGC's bucket (`s3://pgc-opendata-dems`,
+us-west-2, anonymous, CORS open).
+
+## Read the index
+
+- All rows: `{g}`{' with `hive_partitioning = true` for the `year` column' if strips else ''}.
+- Over HTTPS: `{https_index(c, f'year={y}' if strips else 'all')}`{' (one year; swap the year)' if strips else ''}.
+- In DuckDB, `SET s3_region = 'us-west-2'` before reading the s3 glob. No credentials are needed.
+
+## Columns that matter
+
+- `assets.dem.href` is the DEM COG. `assets.dem."file:size"` is its size in bytes.
+  `assets.<key>."file:checksum"` is an MD5 multihash (`d50110` + hex) and is present only for
+  files S3 stored as one part (multipart objects have no MD5 to take); README.md gives the share.
+- `geometry` is the footprint in OGC:CRS84. `bbox` is a struct (`xmin`, `ymin`, `xmax`, `ymax`);
+  filter on it to skip row groups. Antimeridian footprints are MultiPolygons with a full-width bbox.
+- `{cell}` names the PGC folder the item sits in ({'1 by 1 degree geocell of the strip centroid, named by its south-west corner' if strips else '100 by 100 km supertile'}).
+{'- `datetime` equals `start_datetime`, the earlier image's acquisition (`end_datetime` is the later one's); the date in `id` can be a day earlier. `pgc:valid_area_matchtag_density` and `pgc:valid_area_percent` are the quality fields PGC recommends filtering on (over land-water edges, use only the matchtag density).' if strips else '- `start_datetime` and `end_datetime` bound the dates of the contributing strips; `pgc:num_components` counts them.'}
+- Heights are metres above the WGS84 ellipsoid, not sea level.
+
+{claim}
+
+## Recipes
+
+{queries(c, st)}
+
+## Gotchas
+
+- The COG CRS is {PROJECTS[c['project']]['crs_name']}; transform your point before sampling.
+- `proj:*` columns describe the DEM grid in that CRS{' and are null at item level for s2s042 (read the asset-level values)' if c['version'] == 's2s042' else ''}.
+- Do not walk PGC's static STAC or list the bucket to find files: the index holds every item of
+  the collection as of the collection's `updated` time.
+"""
+
+
+def root_readme(desc: str) -> str:
+    rows = ["| Project | Collection | Rows | Period |", "|---|---|---:|---|"]
+    for c in COLLECTIONS:
+        st = STATS["collections"][c["id"]]
+        rows.append(f"| {PROJECTS[c['project']]['title']} | [{title_of(c)}]({cpath(c)}/README.md) | "
+                    f"{n(st['rows'])} | {st['start'][:10]} to {st['end'][:10]} |")
+    return f"""# PGC open DEMs: ArcticDEM, REMA and EarthDEM
+
+{nav_line('catalog.json')}
+
+> Agents and scripts: read [AGENTS.md](AGENTS.md) first.
+
+{desc.split(' Read [AGENTS.md]')[0]}
+
+{"\n".join(rows)}
+
+{STRIPS_VS_MOSAICS}
+
+### Resolutions
+
+Strips exist at 2 m only. Mosaics come at 2 m (50 by 50 km subtiles) and as reduced-resolution
+10 m and 32 m versions (100 by 100 km tiles) of the same surface. PGC also makes 100 m, 500 m and
+1 km whole-domain mosaics; they are not in its STAC, so they are not indexed here.
+
+## How this catalog stays current
+
+A daily job compares the ETags of the per-cell STAC catalogs in PGC's bucket with the last sync
+and rebuilds only what changed. Each collection's `updated` is when its index last changed.
+See the [source repository's README]({REPO}#how-this-mirror-stays-current).
+
+## Licence and acknowledgement
+
+CC BY 4.0, [legal code]({LICENSE_URL}). PGC's [acknowledgement policy]({ACK_POLICY}) requires these
+statements in any published work:
+
+- ArcticDEM: "{PROJECTS['arcticdem']['acknowledgement']}"
+- REMA: "{PROJECTS['rema']['acknowledgement']}"
+- PGC services, including data access: "{ACK_SERVICES}"
+
+The policy gives no separate statement for EarthDEM. Each collection README has the dataset
+citation. For figures: "{ATTRIBUTION}"
+
+## Maintainer
+
+[Portolan Mirrors]({ABOUT}), {CONTACT}. The catalog is built from the [source repository]({REPO}).
+Report problems in its [issue tracker]({REPO}/issues).
+"""
+
+
+def main() -> None:
+    colls = [make_collection(c) for c in COLLECTIONS]
+    projects = [make_project(p, colls) for p in PROJECTS]
+    make_root(projects)
+    print(f"wrote catalog/ for {len(colls)} collections")
+
+
+if __name__ == "__main__":
+    main()

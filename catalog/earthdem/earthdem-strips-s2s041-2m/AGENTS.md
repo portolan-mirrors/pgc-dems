@@ -1,26 +1,14 @@
 # AGENTS.md: EarthDEM DEM strips, version s2s041, 2m
 
-STAC-GeoParquet index of PGC's `earthdem-strips-s2s041-2m` collection: one row per strip DEM segment,
-the publisher's STAC item with `file:size` and `file:checksum` added to each asset. The DEMs are
-not copied: read the hrefs in `assets` and open the COGs in PGC's bucket (`s3://pgc-opendata-dems`,
-us-west-2, anonymous, CORS open).
+STAC-GeoParquet index of PGC's `earthdem-strips-s2s041-2m` collection, one row per strip DEM segment.
+The column semantics shared by every strip collection are in the
+[project AGENTS.md](../AGENTS.md#strips); read it first. Specific to this one:
 
-## Read the index
+- Index: `s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=*/items.parquet` (add `hive_partitioning = true` for the `year` column); over HTTPS,
+  `https://data.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=2021/items.parquet` (one year; swap the year).
+- 4,730 rows, 2008-02-08 to 2021-11-04. Asset keys with an href: `dem`, `hillshade`, `hillshade_masked`, `mask`, `matchtag`, `metadata`, `readme`.
+- The COG CRS is the UTM zone of each strip (WGS84); transform your point before sampling.
 
-- All rows: `s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=*/items.parquet` with `hive_partitioning = true` for the `year` column.
-- Over HTTPS: `https://data.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=2021/items.parquet` (one year; swap the year).
-- In DuckDB, `SET s3_region = 'us-west-2'` before reading the s3 glob. No credentials are needed.
-
-## Columns that matter
-
-- `assets.dem.href` is the DEM COG. `assets.dem."file:size"` is its size in bytes.
-  `assets.<key>."file:checksum"` is an MD5 multihash (`d50110` + hex) and is present only for
-  files S3 stored as one part (multipart objects have no MD5 to take); README.md gives the share.
-- `geometry` is the footprint in OGC:CRS84. `bbox` is a struct (`xmin`, `ymin`, `xmax`, `ymax`);
-  filter on it to skip row groups. Antimeridian footprints are MultiPolygons with a full-width bbox.
-- `pgc:geocell` names the PGC folder the item sits in (1 by 1 degree geocell of the strip centroid, named by its south-west corner).
-- `datetime` equals `start_datetime`, the earlier image's acquisition (`end_datetime` is the later one's); the date in `id` can be a day earlier. `pgc:valid_area_matchtag_density` and `pgc:valid_area_percent` are the quality fields PGC recommends filtering on (over land-water edges, use only the matchtag density).
-- Heights are metres above the WGS84 ellipsoid, not sea level.
 
 <!-- Every row's year partition matches the year of its datetime:
 SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = true) WHERE year <> year(datetime) LIMIT 1
@@ -31,14 +19,14 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-Count the strips per year, over all partitions:
+Strips per UTM zone (`proj:code`), the CRS each COG is in:
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT year, count(*) AS strips
-FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = true)
-GROUP BY year ORDER BY year DESC LIMIT 5;
+SELECT "proj:code" AS crs, count(*) AS strips, round(sum(assets.dem."file:size") / 1e9, 1) AS dem_gb
+FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/earthdem/earthdem-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = false)
+GROUP BY crs ORDER BY strips DESC;
 ```
 
 The best strips of 2021 by match-point density, with the URL of each DEM COG and its size:
@@ -51,10 +39,3 @@ FROM read_parquet('https://data.source.coop/portolan-mirrors/pgc-dems/earthdem/e
 WHERE "pgc:valid_area_percent" > 0.9
 ORDER BY matchtag DESC LIMIT 5;
 ```
-
-## Gotchas
-
-- The COG CRS is the UTM zone of each strip (WGS84); transform your point before sampling.
-- `proj:*` columns describe the DEM grid in that CRS. 
-- Do not walk PGC's static STAC or list the bucket to find files: the index holds every item of
-  the collection as of the collection's `updated` time.

@@ -356,7 +356,15 @@ def main() -> int:
                          "full listings the index was built from (tools/list_bucket.py output)")
     ap.add_argument("--publish-pending", action="store_true",
                     help="upload the generation the last sync staged, in order")
+    ap.add_argument("--restore-catalog", action="store_true",
+                    help="replace catalog/ with the pending generation's snapshot")
     a = ap.parse_args()
+    modes = [m for m, on in (("--publish-pending", a.publish_pending),
+                             ("--state-from-listings", a.state_from_listings),
+                             ("--restore-catalog", a.restore_catalog),
+                             ("--probe-only", a.probe_only), ("--dry-run", a.dry_run)) if on]
+    if len(modes) > 1:
+        raise SystemExit(f"{' and '.join(modes)} cannot be combined")
     # One state-changing command per checkout at a time.
     lock = open(ROOT / ".sync.lock", "w")
     try:
@@ -365,6 +373,8 @@ def main() -> int:
         raise SystemExit("another tools/sync.py holds this checkout's lock")
     if a.publish_pending:
         return publish_pending()
+    if a.restore_catalog:
+        return restore_catalog()
     if INPROGRESS.exists():
         raise SystemExit(f"{INPROGRESS} records an interrupted sync: restore the tracked metadata "
                          "from the backup it names (AGENTS.md, Publishing), delete it, then sync again")
@@ -473,17 +483,36 @@ def publish_pending() -> int:
         raise SystemExit(f"{stage_root} no longer matches its manifest ({diff}): "
                          "the generation is incomplete")
     # tools/publish.py publishes catalog/ and nothing else, so catalog/ must
-    # still be the generation's catalog.
-    if manifest(ROOT / "catalog") != manifest(Path(g["catalog"])):
-        raise SystemExit("catalog/ differs from the catalog this generation was staged with: "
-                         "restore it (git checkout catalog) before publishing")
+    # be the generation's catalog before, and still after, its upload.
+    def same_catalog(when: str) -> None:
+        if manifest(ROOT / "catalog") != manifest(Path(g["catalog"])):
+            raise SystemExit(f"catalog/ differs from this generation's snapshot {when}: restore it "
+                             f"with tools/sync.py --restore-catalog, then publish again")
+    same_catalog("before the upload")
     if g["has_data"]:
         run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["data"])
+    same_catalog("before the metadata upload")
     run(PY, TOOLS / "publish.py", "--confirm")
+    # Changed during the metadata upload: what went up may be a mix, so the
+    # checkpoint must not move. A retry republishes the snapshot.
+    same_catalog("after the metadata upload")
     run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["checkpoint"])
     PENDING.unlink()
     shutil.rmtree(stage_root, ignore_errors=True)
     print("published the pending generation of " + ", ".join(g["collections"]))
+    return 0
+
+
+def restore_catalog() -> int:
+    """Make catalog/ exactly the pending generation's snapshot."""
+    if not PENDING.exists():
+        raise SystemExit("nothing pending: no snapshot to restore")
+    snap = Path(json.loads(PENDING.read_text())["catalog"])
+    if not snap.is_dir():
+        raise SystemExit(f"{snap}: the snapshot is gone")
+    shutil.rmtree(ROOT / "catalog")
+    shutil.copytree(snap, ROOT / "catalog")
+    print(f"catalog/ restored from {snap}")
     return 0
 
 

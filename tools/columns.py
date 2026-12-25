@@ -22,7 +22,9 @@ COMMON = {
     "assets": None,  # per kind
     "geometry": "Footprint in OGC:CRS84 longitude and latitude, as PGC wrote it. A footprint across "
                 "the antimeridian is a MultiPolygon split at 180 degrees.",
-    "collection": "The publisher's collection id, the same as this collection's id.",
+    "collection": "PGC's STAC API collection id. Mosaic ids keep the dot of the version "
+                  "(`arcticdem-mosaics-v4.1-2m`), which this catalog's collection ids make a hyphen; "
+                  "strip ids are the same in both.",
     "stac_version": "STAC version of the publisher's item.",
     "stac_extensions": "Schema URLs of the extensions the item uses: PGC's projection v2.0.0 and "
                        "alternate-assets v1.2.0, plus file v2.1.0, added here for `file:size` and "
@@ -41,8 +43,8 @@ COMMON = {
     "proj:code": "CRS of the DEM COG, for example EPSG:3413 (ArcticDEM), EPSG:3031 (REMA) or a UTM "
                  "zone (EarthDEM strips).",
     "proj:shape": "DEM raster size in pixels, rows then columns.",
-    "proj:epsg": "EPSG code of the DEM's CRS, in the older projection-extension form. Set only in "
-                 "the rows whose `proj:code` is null.",
+    "proj:epsg": "EPSG code of the DEM's CRS, in the older projection-extension form. PGC's "
+                 "items carry it where `proj:code` is null; the README gives the count.",
     "proj:transform": "Affine transform of the DEM grid in its CRS.",
     "proj:centroid": "Centroid of the DEM footprint, `lat` and `lon` in degrees.",
     "proj:geometry": "Footprint of the DEM in its own CRS.",
@@ -50,7 +52,7 @@ COMMON = {
 
 STRIPS = {
     "id": "The strip DEM segment id (PGC's `dem_id`): `SETSM_<version>_<sensor>_<date>_<image 1>_"
-          "<image 2>_<resolution>_seg<n>`. Unique per row.",
+          "<image 2>_<resolution>[_lsf]_seg<n>`, with `_lsf` where `pgc:is_lsf` is true. Unique per row.",
     "assets": "The segment's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` "
               "href, `file:size` and, for single-part objects, `file:checksum`: `dem` (elevation "
               "COG, float32, nodata -9999), `mask` (bitmask COG), `matchtag` (match-point COG), "

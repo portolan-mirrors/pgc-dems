@@ -225,6 +225,11 @@ def main():
         r = inp.resolve()
         if r == out_r or out_r in r.parents or r in out_r.parents:
             raise SystemExit(f"OUT_DIR {final_out} overlaps {inp}: it is replaced wholesale")
+    sr = a.summary.resolve()
+    for inp in (a.items, a.listing, *( [a.update_from] if a.update_from else [])):
+        r = inp.resolve()
+        if sr == r or r in sr.parents:
+            raise SystemExit(f"SUMMARY {a.summary} is, or is inside, the input {inp}")
     if a.summary.is_dir() or a.summary.is_symlink():
         raise SystemExit(f"SUMMARY {a.summary} is a directory or a symlink")
     a.summary.parent.mkdir(parents=True, exist_ok=True)
@@ -249,6 +254,7 @@ def build(a, final_out: Path) -> None:
     a.summary.parent.mkdir(parents=True, exist_ok=True)
 
     touched = set()  # partitions that gain a new item or lose an old one
+    new_per_cell = Counter()
 
     def part_of(props):
         dt = props["datetime"]
@@ -263,6 +269,7 @@ def build(a, final_out: Path) -> None:
             if a.update_from and cell not in drop:
                 raise SystemExit(f"{cell}: items given for a cell not named in --cells")
             touched.add(part_of(item["properties"]))
+            new_per_cell[cell] += 1
             yield enrich(item, listing, missing)
         if a.update_from:
             for item in old_items(a.update_from, None):
@@ -299,6 +306,16 @@ def build(a, final_out: Path) -> None:
                     if asset.get("file:checksum"):
                         tally["with_checksum"] += 1
                         tally["checksum_bytes"] += asset["file:size"]
+        # Completeness: every item JSON the listing names, in every cell this
+        # build reads, is in the index, and nothing else is.
+        want = Counter(k.split("/")[4] for k in listing
+                       if k.endswith(".json") and len(k.split("/")) == 6)
+        if a.update_from:
+            want = Counter({c: n for c, n in want.items() if c in drop})
+        if want != new_per_cell:
+            diff = sorted((c, want[c], new_per_cell[c]) for c in set(want) | set(new_per_cell)
+                          if want[c] != new_per_cell[c])
+            raise SystemExit(f"items read differ from the listing's item JSONs (cell, listed, read): {diff[:5]}")
         # PGC's items name a few files the bucket does not hold (404). Such an
         # asset keeps the publisher's href, gets no file:size, and is listed in
         # the summary. More than a handful means a stale or partial listing.

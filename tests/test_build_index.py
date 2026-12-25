@@ -83,8 +83,14 @@ def write_items(d: Path, items: list[dict]) -> None:
         (d / f"{cell}.ndjson").write_text("".join(json.dumps(i) + "\n" for i in its))
 
 
-def write_listing(path: Path, items: list[dict]) -> None:
+def write_listing(path: Path, items: list[dict], json_items: list[dict] | None = None) -> None:
+    """The bucket listing: each item's asset files, and the item JSON of
+    each of json_items (default: the same items)."""
     keys, sizes, etags = [], [], []
+    for it in json_items if json_items is not None else items:
+        keys.append(it["links"][0]["href"][len(BASE):])
+        sizes.append(500)
+        etags.append("fedcba9876543210fedcba9876543210")
     for it in items:
         for i, a in enumerate(it["assets"].values()):
             href = a["href"]
@@ -244,7 +250,7 @@ with tempfile.TemporaryDirectory() as td:
     (t / "wrong" / "n70w040.ndjson").write_text(json.dumps(wrong[0]) + "\n")
     r = build(t / "wrong", t / "listing.parquet", t / "F", t / "F.json", "--by-year")
     check(r.returncode != 0 and "sits in" in r.stderr, "an item under the wrong cell did not fail")
-    write_listing(t / "short.parquet", base[1:])
+    write_listing(t / "short.parquet", base[1:], json_items=base)
     r = build(t / "items", t / "short.parquet", t / "G", t / "G.json", "--by-year")
     check(r.returncode == 0 and len(json.loads((t / "G.json").read_text())["missing_assets"]) == 2,
           "two assets missing from the listing were not tolerated and recorded")
@@ -252,6 +258,16 @@ with tempfile.TemporaryDirectory() as td:
                         t / "I.json", "--by-year"], capture_output=True, text=True,
                        env={**os.environ, "PGC_MAX_MISSING_ASSETS": "1"})
     check(r.returncode != 0 and "not in the listing" in r.stderr, "too many missing assets did not fail")
+
+    # The index must hold exactly the item JSONs the listing names.
+    write_listing(t / "extra.parquet", base, json_items=base + [item("n70w039", 9, "2021-01-01T10:00:00Z")])
+    r = build(t / "items", t / "extra.parquet", t / "O", t / "O.json", "--by-year")
+    check(r.returncode != 0 and "differ from the listing" in r.stderr, "an unread listed item did not fail")
+    write_listing(t / "fewer.parquet", base, json_items=base[1:])
+    r = build(t / "items", t / "fewer.parquet", t / "P", t / "P.json", "--by-year")
+    check(r.returncode != 0 and "differ from the listing" in r.stderr, "an unlisted item did not fail")
+    r = build(t / "items", t / "listing.parquet", t / "Q", t / "items" / "s.json", "--by-year")
+    check(r.returncode != 0 and "inside, the input" in r.stderr, "a SUMMARY inside the input was accepted")
 
     # Missing files in kept rows count against the limit too.
     r = subprocess.run([sys.executable, str(BUILD), t / "upd", t / "upd-listing.parquet", t / "N",

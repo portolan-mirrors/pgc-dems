@@ -62,7 +62,7 @@
       {
         "name": "collection",
         "type": "string",
-        "description": "The publisher's collection id, the same as this collection's id."
+        "description": "PGC's STAC API collection id. Mosaic ids keep the dot of the version (`arcticdem-mosaics-v4.1-2m`), which this catalog's collection ids make a hyphen; strip ids are the same in both."
       },
       {
         "name": "geometry",
@@ -72,7 +72,7 @@
       {
         "name": "id",
         "type": "string",
-        "description": "The strip DEM segment id (PGC's `dem_id`): `SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_seg<n>`. Unique per row."
+        "description": "The strip DEM segment id (PGC's `dem_id`): `SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>[_lsf]_seg<n>`, with `_lsf` where `pgc:is_lsf` is true. Unique per row."
       },
       {
         "name": "links",
@@ -252,7 +252,7 @@
       {
         "name": "proj:epsg",
         "type": "int64",
-        "description": "EPSG code of the DEM's CRS, in the older projection-extension form. Set only in the rows whose `proj:code` is null."
+        "description": "EPSG code of the DEM's CRS, in the older projection-extension form. PGC's items carry it where `proj:code` is null; the README gives the count."
       },
       {
         "name": "proj:geometry",

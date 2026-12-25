@@ -115,7 +115,7 @@
     {
       "name": "collection",
       "type": "string",
-      "description": "The publisher's collection id, the same as this collection's id."
+      "description": "PGC's STAC API collection id. Mosaic ids keep the dot of the version (`arcticdem-mosaics-v4.1-2m`), which this catalog's collection ids make a hyphen; strip ids are the same in both."
     },
     {
       "name": "geometry",

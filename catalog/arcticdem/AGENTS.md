@@ -19,3 +19,31 @@ time; mosaics are one seamless surface per version and resolution. Where a proje
 releases, they cover different periods: s2s042 adds mostly recent strips and does not replace
 s2s041, so query both for a full time series. PGC still serves the older mosaic versions, so they are listed
 too.
+
+## Columns that matter
+
+Every index is PGC's STAC items, converted with stac-geoparquet, with `file:size` and
+`file:checksum` added to each asset. The DEMs are not copied: open the hrefs in `assets` in PGC's
+bucket (`s3://pgc-opendata-dems`, us-west-2, anonymous, CORS open). In DuckDB, `SET s3_region =
+'us-west-2'` before reading an s3 glob; no credentials are needed.
+
+- `assets.dem.href` is the DEM COG. `assets.dem."file:size"` is its size in bytes.
+  `assets.<key>."file:checksum"` is an MD5 multihash (`d50110` + hex) and is present only for
+  files S3 stored as one part (multipart objects have no MD5 to take).
+- `geometry` is the footprint in OGC:CRS84. `bbox` is a struct (`xmin`, `ymin`, `xmax`, `ymax`);
+  filter on it to skip row groups. Antimeridian footprints are MultiPolygons with a full-width bbox.
+- `proj:*` columns describe the DEM grid in the COG's CRS.
+- Heights are metres above the WGS84 ellipsoid, not sea level.
+- Do not walk PGC's static STAC or list the bucket to find files: an index holds every item of its
+  collection as of the collection's `updated` time.
+
+### Strips
+
+- `pgc:geocell` names the PGC folder the item sits in (1 by 1 degree geocell of the strip centroid,
+  named by its south-west corner).
+- `datetime` equals `start_datetime`, the earlier image's acquisition (`end_datetime` is the later one's); the date in `id` can be a day earlier. `pgc:valid_area_matchtag_density` and `pgc:valid_area_percent` are the quality fields PGC recommends filtering on (over land-water edges, use only the matchtag density).
+
+### Mosaics
+
+- `pgc:supertile` names the PGC folder the item sits in (100 by 100 km supertile).
+- `start_datetime` and `end_datetime` bound the dates of the contributing strips; `pgc:num_components` counts them.

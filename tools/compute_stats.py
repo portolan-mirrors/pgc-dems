@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import duckdb
+import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pgc import COLLECTIONS, BY_ID, index_file  # noqa: E402
@@ -106,6 +107,7 @@ def measure(c: dict, data: Path, work: Path) -> dict:
         "end": max(p["end"] for p in allp),
         "newest_published": summary["newest_published"][:10],
         "assets": summary["assets"],
+        "relative_hrefs_resolved": summary.get("relative_hrefs_resolved", 0),
         "index_bytes": sum(p["file_size"] for p in allp),
         "overview": file_info(base / "overview.tif"),
         "missing_assets": missing_assets(con, base),
@@ -125,10 +127,25 @@ def measure(c: dict, data: Path, work: Path) -> dict:
                         FROM read_parquet('{base}/index/**/*.parquet', hive_partitioning = false)""").fetchone()
     st["published"] = [r[0].strftime("%Y-%m-%d"), r[1].strftime("%Y-%m-%d")]
     st["null_proj_code"] = r[2]
-    cols = {x[0] for x in con.execute(f"""DESCRIBE SELECT * FROM read_parquet('{base}/index/**/*.parquet',
-                                          hive_partitioning = false)""").fetchall()}
+    desc = con.execute(f"""DESCRIBE SELECT * FROM read_parquet('{base}/index/**/*.parquet',
+                           hive_partitioning = false)""").fetchall()
+    cols = {x[0] for x in desc}
+    # Asset keys with an href, and in how many rows: the docs list these.
+    first = next(iter(sorted((base / "index").rglob("*.parquet"))))
+    keys = [f.name for f in pq.read_schema(first).field("assets").type]
+    counts = con.execute("SELECT " + ", ".join(f'count(assets."{k}".href)' for k in keys) +
+                         f" FROM read_parquet('{base}/index/**/*.parquet', hive_partitioning = false)"
+                         ).fetchone()
+    st["asset_keys"] = {k: v for k, v in zip(keys, counts) if v}
+    # Rows with a value, per top-level column: the README schema table.
+    names = [x[0] for x in desc]
+    filled = con.execute("SELECT " + ", ".join(f'count("{k}")' for k in names) +
+                         f" FROM read_parquet('{base}/index/**/*.parquet', hive_partitioning = false)"
+                         ).fetchone()
+    st["non_null"] = dict(zip(names, filled))
     if "proj:epsg" in cols:
         st["null_proj_with_epsg"] = con.execute(f"""SELECT count(*) FILTER (WHERE "proj:code" IS NULL
+                AND "proj:shape" IS NULL AND "proj:transform" IS NULL AND "proj:bbox" IS NULL
                 AND "proj:epsg" IS NOT NULL) FROM read_parquet('{base}/index/**/*.parquet',
                 hive_partitioning = false)""").fetchone()[0]
     return st

@@ -11,71 +11,40 @@ An index of the 26,350 ArcticDEM strip DEM segments of version s2s042 that PGC h
 
 Each row is one strip DEM segment: a 2 m digital surface model in metres above the
 WGS84 ellipsoid, from one stereo pair of WorldView or GeoEye images. The guide's naming key is
-`SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_<segment>`. Each segment has
-these files, linked from `assets`:
+`SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_<segment>`; ids of strips built
+with SETSM's Local Surface Fitting also carry `_lsf` before the segment (`..._2m_lsf_seg1`, where
+`pgc:is_lsf` is true). The segments of this collection link these files from `assets`:
+<!-- An id has _lsf exactly where pgc:is_lsf is true:
+SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = false)
+WHERE regexp_matches(id, '_lsf_seg[0-9]+$') IS DISTINCT FROM "pgc:is_lsf" LIMIT 1
+-->
 
-| Asset | File | What it is (from PGC's guide) |
-|---|---|---|
-| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file |
-| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud |
-| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated |
-| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m |
-| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied |
-| `metadata` | `*_mdf.txt` | Metadata text file |
-| `readme` | `*_readme.txt` | File contents and data disclaimer |
+| Asset | File | What it is (from PGC's guide) | Rows with it |
+|---|---|---|---:|
+| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file | 26,350 |
+| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud | 26,350 |
+| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated | 26,350 |
+| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m | 26,350 |
+| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied | 26,350 |
+| `metadata` | `*_mdf.txt` | Metadata text file | 26,350 |
+| `readme` | `*_readme.txt` | File contents and data disclaimer | 26,350 |
 
 Strips are in NSIDC Sea Ice Polar Stereographic North (EPSG:3413). From s2s040 on, the strip DEM rasters are not masked: apply the
 `mask` bitmask yourself where you need the quality filter.
 
-## Strips and mosaics
-
-PGC publishes two kinds of DEM. Its [products guide](https://www.pgc.umn.edu/guides/stereo-derived-elevation-models/pgc-dem-products-arcticdem-rema-and-earthdem/) explains the difference:
-"The DEM strips are extracted from Vantor WorldView-1, WorldView-2 and WorldView-3 imagery and correspond to specific times and dates, being especially valuable for time-sensitive analyses. The mosaic tiles are most currently compiled using a median-style mosaicking method, which provides the median value of elevations from repeat strip DEMs at each pixel, with filtering applied to remove outliers." It adds: "Mosaics are not intended for temporal research and are most valuable for visualizations and comprehensive coverage."
-
-- **Strips** are 2 m only. Each strip DEM segment comes from one stereo pair and has its
-  acquisition time, a match-point raster (`matchtag`), a quality bitmask (`mask`), a 10 m
-  hillshade and metadata text files. Use them to measure change between dates. The guide says
-  strips are not registered to altimetry (no ground control).
-- **Mosaics** are tiles built from the whole stack of strips. They come at 2 m (50 by 50 km
-  subtiles) and at 10 m and 32 m (100 by 100 km tiles), with rasters of the median absolute
-  deviation, the count of contributing DEMs and the date range of each pixel (from v4.1 and
-  REMA v2.0). Mosaics are registered and edited (water flattening, blunder filtering); see the
-  guide's methodology section.
-
-### Versions
-
-| Product | Version | PGC's release | Method | In this catalog |
-|---|---|---|---|---|
-| Strips, all projects | s2s042 | Not in the products guide yet; every item's `published` date is 2026-12-24 | Not described yet | ArcticDEM, REMA |
-| Strips, all projects | s2s041 | October 2022 | Data mask included, not applied; improved scene merging | ArcticDEM, REMA, EarthDEM |
-| ArcticDEM mosaic | v4.1 | July 2023 | Median-style | 2, 10, 32 m |
-| ArcticDEM mosaic | v3.0 | September 2018 | Manual selection | 2, 10, 32 m |
-| REMA mosaic | v2.0 | October 2022 | Median-style | 2, 10, 32 m |
-
-The guide says: "Current DEM strips supercede all previous versions." It was written before
-s2s042, a new release in PGC's bucket and STAC that the guide does not yet describe. Most of its
-strips were acquired in 2024 and 2025 (see each strip collection's partitions), so it adds recent
-strips rather than reprocessing s2s041, and both are mirrored. PGC still serves ArcticDEM mosaic
-v3.0 beside v4.1, so both are mirrored too.
-<!-- Most arcticdem-strips-s2s042-2m strips were acquired in 2024 or 2025:
-SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = false)
-HAVING count(*) FILTER (WHERE year(datetime) IN (2024, 2025)) * 2 <= count(*)
--->
-<!-- Most rema-strips-s2s042-2m strips were acquired in 2024 or 2025:
-SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = false)
-HAVING count(*) FILTER (WHERE year(datetime) IN (2024, 2025)) * 2 <= count(*)
--->
+Release s2s042 is not in PGC's products guide yet; every item's `published` date is 2026-12-24. It adds mostly recent strips beside s2s041 rather than replacing it, so query both for a full record. Strips keep their acquisition date: use them for change over time. How strips, mosaics, versions and resolutions relate is in the [catalog README](../../README.md#strips-and-mosaics).
 
 ## Quickstart
 
-Count the strips per year, over all partitions:
+How this release adds to s2s041, year by year (a join across the two strip collections):
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT year, count(*) AS strips
-FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = true)
-GROUP BY year ORDER BY year DESC LIMIT 5;
+WITH new AS (SELECT year, count(*) AS s2s042 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = true) GROUP BY year),
+     old AS (SELECT year, count(*) AS s2s041 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = true) GROUP BY year)
+SELECT year, coalesce(s2s041, 0) AS s2s041, s2s042
+FROM new LEFT JOIN old USING (year) ORDER BY year DESC LIMIT 5;
 ```
 
 The best strips of 2025 by match-point density, with the URL of each DEM COG and its size:
@@ -94,12 +63,9 @@ reads, range requests and cross-origin requests from any origin.
 
 ## Checksums
 
-Each asset in the index carries `file:size`, from a listing of PGC's bucket. Where S3 holds the
-object as a single part, its ETag is the MD5 of the bytes, so the asset also carries that MD5 as
-`file:checksum` (multihash prefix `d50110`). Multipart objects have no digest from S3, and PGC's
-STAC carries none, so they have only `file:size`: hashing them would mean reading the whole
-14.2 TB here. Of the 184,450 linked files, 129,651 carry an MD5
-(193 GB).
+Of the 184,450 files this collection links (14.2 TB), 129,651 carry
+an MD5 `file:checksum` (193 GB); the rest are multipart objects with only
+`file:size`. The [project README](../README.md#checksums) explains why.
 
 ## Visuals
 
@@ -108,59 +74,59 @@ STAC carries none, so they have only `file:size`: hashing them would mean readin
 
 ## Schema
 
-The index follows [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet): one row per
-publisher item, with its properties as top-level columns, `assets` as a struct (one field per
-asset key) and `links` as a list of structs.
-Values are as PGC wrote them, plus `file:size` and `file:checksum` on each asset.
+One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form.
+Each column's description is in `table:columns` of [collection.json](collection.json) and in the
+[project README](../README.md#columns). The columns of this index, and how many of its
+26,350 rows give each a value:
 
-| Column | Type | Description |
-|---|---|---|
-| `assets` | `struct` | The segment's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`: `dem` (elevation COG, float32, nodata -9999), `mask` (bitmask COG), `matchtag` (match-point COG), `hillshade` and `hillshade_masked` (10 m hillshade COGs), `metadata` (`*_mdf.txt`) and `readme`. |
-| `bbox` | `struct` | Bounding box of `geometry`, in degrees (`xmin`, `ymin`, `xmax`, `ymax`). It is the GeoParquet covering column, so a filter on it skips row groups. A footprint across the antimeridian has a bbox from -180 to 180. |
-| `collection` | `string` | The publisher's collection id, the same as this collection's id. |
-| `geometry` | `geometry` | Footprint in OGC:CRS84 longitude and latitude, as PGC wrote it. A footprint across the antimeridian is a MultiPolygon split at 180 degrees. |
-| `id` | `string` | The strip DEM segment id (PGC's `dem_id`): `SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_seg<n>`. Unique per row. |
-| `links` | `list<struct>` | The publisher's links for the item, including `self` (its item JSON in PGC's bucket) and `parent` (the geocell or supertile catalog). |
-| `stac_extensions` | `list<string>` | Schema URLs of the extensions the item uses: PGC's projection v2.0.0 and alternate-assets v1.2.0, plus file v2.1.0, added here for `file:size` and `file:checksum`. |
-| `stac_version` | `string` | STAC version of the publisher's item. |
-| `type` | `string` | STAC object type. `Feature` in every row. |
-| `constellation` | `string` | `maxar` in every row: the source imagery is from the Maxar (now Vantor) constellation. |
-| `created` | `timestamp with time zone` | The item's `created` time as PGC wrote it. The guide defines the DEM's creation date as the date of scenes2strips processing (strips) or the tile's creation (mosaics). |
-| `datetime` | `timestamp with time zone` | Equal to `start_datetime`, the earlier image's acquisition, in every row. Sets the `year` partition. The date in `id` can be a day earlier. |
-| `description` | `string` | PGC's one-line description of the product, the same in every row. |
-| `end_datetime` | `timestamp with time zone` | Latest acquisition time of the pair's images, UTC. |
-| `gsd` | `"null"` | Ground sample distance of the DEM in metres (PGC's `gsd`). Null in many strip items; the resolution is also in the id and the collection id. |
-| `instruments` | `list<string>` | The Vantor sensors that collected image 1 and image 2 (PGC's `sensor1`, `sensor2`), for example `WV01`. |
-| `license` | `string` | SPDX licence id PGC wrote in each item, `CC-BY-4.0`. |
-| `pgc:avg_convergence_angle` | `double` | Average convergence angle in degrees of the stereo pairs merged into the segment. |
-| `pgc:avg_expected_height_accuracy` | `double` | Average expected height accuracy in metres of the stereo pairs merged into the segment. |
-| `pgc:avg_sun_elevs` | `list<double>` | Average sun elevation in degrees of image 1 and of image 2, over the scenes merged into the segment. |
-| `pgc:cloud_area_percent` | `double` | Share of data pixels flagged as potential cloud, as a fraction from 0 to 1 (the guide calls it a percent). |
-| `pgc:cloud_area_sqkm` | `double` | Area in km² of data pixels the bitmask flags as potential cloud. |
-| `pgc:geocell` | `string` | The 1 by 1 degree cell that contains the strip centroid, named by its south-west corner (for example `n72e129`). Also the folder in PGC's bucket. |
-| `pgc:image_ids` | `list<string>` | Vantor catalog ids of image 1 and image 2 (PGC's `catalogid1`, `catalogid2`). |
-| `pgc:is_lsf` | `boolean` | Whether the strip was built from SETSM results run through SETSM's Local Surface Fitting module. |
-| `pgc:is_xtrack` | `boolean` | Whether the pair is cross-track imagery (otherwise in-track). |
-| `pgc:masked_matchtag_density` | `double` | Match-point density of the DEM after masking. The guide does not define this field; compare `pgc:valid_area_matchtag_density`. |
-| `pgc:pairname` | `string` | Identifier for the stereo pair: `<sensor>_<date>_<image 1>_<image 2>`. A pair sensor code like `W1W2` is a cross-track pair. |
-| `pgc:rmse` | `double` | Average RMSE in metres from coregistration of all DEM scenes merged into the segment. |
-| `pgc:s2s_version` | `string` | scenes2strips version used to process the strip DEM. |
-| `pgc:setsm_version` | `string` | SETSM version used to build the scene DEMs. |
-| `pgc:stripdemid` | `string` | Identifier for the stereo pair built with the given SETSM version and resolution. |
-| `pgc:valid_area_matchtag_density` | `double` | Share of valid data pixels marked as SETSM match points (PGC's "ratio"). A few rows exceed 1. PGC recommends filtering for high values for the best strips. |
-| `pgc:valid_area_percent` | `double` | Share of data pixels that are valid, as a fraction from 0 to 1. PGC recommends filtering on it over land, with the matchtag density. |
-| `pgc:valid_area_sqkm` | `double` | Area in km² of valid data pixels: those the bitmask does not flag as potentially erroneous. |
-| `pgc:water_area_percent` | `double` | Share of data pixels flagged as potential water, as a fraction from 0 to 1. |
-| `pgc:water_area_sqkm` | `double` | Area in km² of data pixels the bitmask flags as potential water. |
-| `proj:bbox` | `"null"` | Bounding box of the DEM in its own CRS (`proj:code`), in metres. |
-| `proj:centroid` | `struct` | Centroid of the DEM footprint, `lat` and `lon` in degrees. |
-| `proj:code` | `"null"` | CRS of the DEM COG, for example EPSG:3413 (ArcticDEM), EPSG:3031 (REMA) or a UTM zone (EarthDEM strips). |
-| `proj:shape` | `"null"` | DEM raster size in pixels, rows then columns. |
-| `proj:transform` | `"null"` | Affine transform of the DEM grid in its CRS. |
-| `published` | `timestamp with time zone` | When PGC published the item. |
-| `start_datetime` | `timestamp with time zone` | Earliest acquisition time of the pair's images, UTC. |
-| `title` | `string` | The item title PGC gives, the same as `id`. |
-| `year` | `integer` | Hive partition key, from the path: the year of `datetime`. DuckDB adds it with `hive_partitioning = true`. |
+| Column | Type | Rows with a value |
+|---|---|---:|
+| `assets` | `struct` | 26,350 |
+| `bbox` | `struct` | 26,350 |
+| `collection` | `string` | 26,350 |
+| `geometry` | `geometry` | 26,350 |
+| `id` | `string` | 26,350 |
+| `links` | `list<struct>` | 26,350 |
+| `stac_extensions` | `list<string>` | 26,350 |
+| `stac_version` | `string` | 26,350 |
+| `type` | `string` | 26,350 |
+| `constellation` | `string` | 26,350 |
+| `created` | `timestamp with time zone` | 26,350 |
+| `datetime` | `timestamp with time zone` | 26,350 |
+| `description` | `string` | 26,350 |
+| `end_datetime` | `timestamp with time zone` | 26,350 |
+| `gsd` | `"null"` | 0 |
+| `instruments` | `list<string>` | 26,350 |
+| `license` | `string` | 26,350 |
+| `pgc:avg_convergence_angle` | `double` | 26,350 |
+| `pgc:avg_expected_height_accuracy` | `double` | 26,350 |
+| `pgc:avg_sun_elevs` | `list<double>` | 26,350 |
+| `pgc:cloud_area_percent` | `double` | 26,350 |
+| `pgc:cloud_area_sqkm` | `double` | 26,350 |
+| `pgc:geocell` | `string` | 26,350 |
+| `pgc:image_ids` | `list<string>` | 26,350 |
+| `pgc:is_lsf` | `boolean` | 26,350 |
+| `pgc:is_xtrack` | `boolean` | 26,350 |
+| `pgc:masked_matchtag_density` | `double` | 26,350 |
+| `pgc:pairname` | `string` | 26,350 |
+| `pgc:rmse` | `double` | 26,350 |
+| `pgc:s2s_version` | `string` | 26,350 |
+| `pgc:setsm_version` | `string` | 26,350 |
+| `pgc:stripdemid` | `string` | 26,350 |
+| `pgc:valid_area_matchtag_density` | `double` | 26,350 |
+| `pgc:valid_area_percent` | `double` | 26,350 |
+| `pgc:valid_area_sqkm` | `double` | 26,350 |
+| `pgc:water_area_percent` | `double` | 26,350 |
+| `pgc:water_area_sqkm` | `double` | 26,350 |
+| `proj:bbox` | `"null"` | 0 |
+| `proj:centroid` | `struct` | 26,350 |
+| `proj:code` | `"null"` | 0 |
+| `proj:shape` | `"null"` | 0 |
+| `proj:transform` | `"null"` | 0 |
+| `published` | `timestamp with time zone` | 26,350 |
+| `start_datetime` | `timestamp with time zone` | 26,350 |
+| `title` | `string` | 26,350 |
+| `year` | `integer` | 26,350 (Hive partition key, with `hive_partitioning = true`) |
 
 ## Partitions
 
@@ -185,59 +151,33 @@ Values are as PGC wrote them, plus `file:size` and `file:checksum` on each asset
 | year=2024 | 5,019 | 2024-01-27 | 2024-12-31 | [items.parquet](https://data.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=2024/items.parquet) (5.0 MB) |
 | year=2025 | 19,754 | 2025-01-01 | 2025-11-24 | [items.parquet](https://data.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=2025/items.parquet) (20.5 MB) |
 
-## Suitable uses
-
-- Measuring elevation change between dates: glacier thinning, permafrost thaw, landslides, volcanoes.
-- Choosing the best-quality strips over an area with `pgc:valid_area_matchtag_density` and `pgc:valid_area_percent`, as PGC's guide recommends.
-- Fetching only the COGs that cover an area of interest, instead of the whole archive.
-
-## Not suitable for
-
-- Heights above sea level without conversion. All heights are relative to the WGS84 ellipsoid;
-  the guide explains the geoid conversion.
-- Bare-earth terrain. These are surface models: they include ice, snow, vegetation and buildings
-  as the satellite saw them, from all seasons.
-- Accurate absolute heights without your own registration. The guide says strips are not registered to altimetry.
-
 ## Known limitations
 
-- Absolute horizontal and vertical accuracy have not been verified, PGC's guide says.
-- Footprints that cross the antimeridian are split into two polygons, and their `bbox` then spans
-  -180 to 180 degrees of longitude.
+The limits every strip collection shares, and its suitable and unsuitable uses, are in
+the [project README](../README.md#uses-and-limits). Specific to this collection:
+
 - Alaska strips acquired from June 2022 on are not public, because of the licence of the source imagery (EOCL).
 - In every row, PGC's item gives `proj:code`, `proj:shape`, `proj:transform` and `proj:bbox` as null. Read the grid from the COG itself there.
 <!-- 26,350 rows have all four null:
 SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = false) HAVING count(*) FILTER (WHERE "proj:code" IS NULL AND "proj:shape" IS NULL AND "proj:transform" IS NULL AND "proj:bbox" IS NULL) <> 26350
 -->
 
-
 ## Provenance
 
-`tools/list_bucket.py` listed PGC's bucket (key, size, ETag). `tools/fetch_items.py` read every
-item JSON of PGC's [static STAC](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s042/2m.json), one geocell or supertile catalog at a time,
-and `tools/build_index.py` converted them with
-[stac-geoparquet](https://github.com/stac-utils/stac-geoparquet), adding `file:size` and
-`file:checksum` from the listing. Two other changes: a `null` `proj:geometry` is dropped
-(stac-geoparquet cannot encode it), and an asset href written relative to its item JSON (`./<file>`)
-is made absolute against the item's `self` link, so it still names PGC's file. The build fails if an
-id repeats, if more than 20 asset hrefs are not objects in the bucket, or if the partitions do not
-add up to the items read. The newest `published`
-date among the items is 2026-12-24. The overview and footprints are built from the
-index and PGC's own mosaic VRTs by `tools/make_overview.py` and `tools/build_footprints.py`. The
-scripts are in the [source repository](https://github.com/portolan-mirrors/pgc-dems).
+Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s042/2m.json) for this
+collection (26,350 items; the newest `published` date is 2026-12-24).
+The method, and the two repairs made to PGC's items, are in the
+[project README](../README.md#provenance).
 
 ## How this catalog stays current
 
-A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml) lists the top level of each product
-prefix in PGC's bucket, where the per-cell STAC catalogs sit, and compares their ETags with the
-state of the last sync. It rebuilds only the collections whose cells changed, and in them only the
-cells that changed, then publishes the new partitions before the metadata. See the
-[source repository's README](https://github.com/portolan-mirrors/pgc-dems#how-this-mirror-stays-current).
+A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml) compares PGC's per-cell catalog ETags
+with the last sync and rebuilds only the cells that changed. This collection's index last changed
+on 2026-12-25 (its `updated`).
 
 ## Licence, acknowledgement and citation
 
-CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)), as PGC's STAC and its
-[products guide](https://www.pgc.umn.edu/guides/stereo-derived-elevation-models/pgc-dem-products-arcticdem-rema-and-earthdem/) state. PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an
 acknowledgement in any published work. For these DEMs:
 
 > DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.

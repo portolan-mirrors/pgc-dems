@@ -462,7 +462,7 @@ def make_collection(c: dict) -> dict:
         "partition:scheme": "hive",
         "partition:strategy": "attribute",
         "partition:keys": keys,
-        "partition:file_count": len(st["partitions"]),
+        "partition:file_count": len(st["partitions"]) + len(st.get("retired", [])),
         "partition:glob": glob_of(c),
         "table:row_count": st["rows"],
         "table:primary_geometry": "geometry",
@@ -693,9 +693,10 @@ SELECT count(*) AS strips, min(datetime) AS first, max(datetime) AS last
 FROM read_parquet('{glob_of(sx)}', hive_partitioning = true);
 ```
 
-Each collection's AGENTS.md has a point query and a quality filter. To read an elevation, take
-`assets.dem.href` from a row and open the COG with GDAL or rasterio: it is in the project's polar
-stereographic CRS, so transform your point first.
+Each strip collection's AGENTS.md has a quality filter, and each mosaic collection's a point
+query. To read an elevation, take `assets.dem.href` from a row and open the COG with GDAL or
+rasterio. It is in its project's CRS (polar stereographic for ArcticDEM and REMA, the strip's UTM
+zone for EarthDEM), so transform your point first.
 
 ## Join keys
 
@@ -762,6 +763,11 @@ def partition_table(c: dict, st: dict) -> str:
         name = "all tiles" if key == "all" else key
         rows.append(f"| {name} | {n(p['rows'])} | {p['start'][:10]} | {p['end'][:10]} | "
                     f"[{index_file(key).rsplit('/', 1)[-1]}]({https_index(c, key)}) ({p['file_size'] / 1e6:.1f} MB) |")
+    retired = st.get("retired", [])
+    if retired:
+        rows.append(f"\n{', '.join(retired)} held strips in an earlier sync and hold none now. "
+                    "Their files stay in the bucket, empty, so the glob still matches them but "
+                    "reads no rows from them.")
     return "\n".join(rows)
 
 
@@ -835,6 +841,10 @@ Run on {s['date']}, it printed `{s['href']}` and `{s['value']}`: metres above th
 """
 
 
+NULL_PROJ = ('"proj:code" IS NULL AND "proj:shape" IS NULL AND "proj:transform" IS NULL '
+             'AND "proj:bbox" IS NULL')
+
+
 def null_proj_note(c: dict, st: dict) -> str:
     k = st.get("null_proj_code", 0)
     if not k:
@@ -842,8 +852,8 @@ def null_proj_note(c: dict, st: dict) -> str:
     share = "every row" if k == st["rows"] else f"{n(k)} of the {n(st['rows'])} rows"
     return (f"- In {share}, PGC's item gives `proj:code`, `proj:shape`, `proj:transform` and "
             "`proj:bbox` as null. Read the CRS and grid from the COG itself there.\n"
-            f"<!-- {n(k)} rows have a null proj:code:\nSELECT count(*) FROM read_parquet('{glob_of(c)}', "
-            f"hive_partitioning = false) HAVING count(*) FILTER (WHERE \"proj:code\" IS NULL) <> {k}\n-->")
+            f"<!-- {n(k)} rows have all four null:\nSELECT count(*) FROM read_parquet('{glob_of(c)}', "
+            f"hive_partitioning = false) HAVING count(*) FILTER (WHERE {NULL_PROJ}) <> {k}\n-->")
 
 
 def missing_note(st: dict) -> str:
@@ -936,7 +946,8 @@ STAC carries none, so they have only `file:size`: hashing them would mean readin
 ## Schema
 
 The index follows [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet): one row per
-publisher item, with its properties as top-level columns and `assets` and `links` as structs.
+publisher item, with its properties as top-level columns, `assets` as a struct (one field per
+asset key) and `links` as a list of structs.
 Values are as PGC wrote them, plus `file:size` and `file:checksum` on each asset.
 
 {schema_table(c)}

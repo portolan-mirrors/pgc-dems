@@ -126,6 +126,17 @@ PY=~/.local/share/uv/tools/portolan-cli/bin/python
 $PY tools/upload_data.py --confirm && $PY tools/publish.py --confirm
 ```
 
+That is the first-build order, where the data tree also holds each collection's first cell
+checkpoint (`sync/cells.parquet`). After a local `tools/sync.py` run, follow the workflow's
+order instead, so the checkpoint never goes up ahead of its data:
+
+```bash
+W=../pgc-dems-work/sync-work   # the --work-dir given to tools/sync.py
+$PY tools/upload_data.py --confirm --force --data-dir $W/stage-data   # skip if empty
+$PY tools/publish.py --confirm
+$PY tools/upload_data.py --confirm --force --data-dir $W/stage-checkpoint
+```
+
 Unset `AWS_ACCESS_KEY_ID` and friends first: these scripts prefer environment keys over the
 profile, and the profile is what points them at data.source.coop. Neither script deletes.
 

@@ -195,6 +195,19 @@ with tempfile.TemporaryDirectory() as td:
           "the retired partition is not empty")
     check(len(rows(t / "K")) == 4, "the retired year's row is still read")
 
+    # --retire on a full build: a published year with no rows is written empty.
+    r = build(t / "items", t / "listing.parquet", t / "R", t / "R.json", "--by-year",
+              "--retire", "year=2019,year=2020")
+    check(r.returncode == 0 and json.loads((t / "R.json").read_text())["retired"] == ["year=2019"],
+          f"--retire: {r.stderr[-300:]}")
+    check(pq.ParquetFile(t / "R/year=2019/items.parquet").metadata.num_rows == 0, "--retire wrote rows")
+    # A refused build leaves the previous index in place.
+    before = (t / "R/year=2020/items.parquet").read_bytes()
+    write_items(t / "dup0", base + [base[1]])
+    r = build(t / "dup0", t / "listing.parquet", t / "R", t / "R2.json", "--by-year")
+    check(r.returncode != 0 and (t / "R/year=2020/items.parquet").read_bytes() == before,
+          "a refused build removed the previous index")
+
     # Overlapping or empty --update-from trees are refused.
     r = build(t / "upd5", t / "upd5-listing.parquet", t / "K" / "sub", t / "L.json", "--by-year",
               "--update-from", t / "K", "--cells", "n70w040")

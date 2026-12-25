@@ -109,6 +109,8 @@ def measure(c: dict, data: Path, work: Path) -> dict:
         "index_bytes": sum(p["file_size"] for p in allp),
         "overview": file_info(base / "overview.tif"),
         "missing_assets": missing_assets(con, base),
+        # Years that held strips once and are now empty files under the glob.
+        "retired": summary.get("retired", []),
     }
     if strips:
         st["footprints"] = file_info(base / "footprints.pmtiles")
@@ -118,7 +120,8 @@ def measure(c: dict, data: Path, work: Path) -> dict:
                                    median("pgc:num_components")
                             FROM read_parquet('{base}/index/tiles.parquet')""").fetchone()
         st["components"] = {"min": r[0], "max": r[1], "median": r[2]}
-    r = con.execute(f"""SELECT min(published), max(published), count(*) FILTER (WHERE "proj:code" IS NULL)
+    r = con.execute(f"""SELECT min(published), max(published), count(*) FILTER (WHERE "proj:code" IS NULL AND "proj:shape" IS NULL
+                                                                  AND "proj:transform" IS NULL AND "proj:bbox" IS NULL)
                         FROM read_parquet('{base}/index/**/*.parquet', hive_partitioning = false)""").fetchone()
     st["published"] = [r[0].strftime("%Y-%m-%d"), r[1].strftime("%Y-%m-%d")]
     st["null_proj_code"] = r[2]

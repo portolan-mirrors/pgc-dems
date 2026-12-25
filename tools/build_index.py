@@ -37,7 +37,10 @@ only those cells' objects. A partition whose rows did not change keeps the
 published file byte for byte; SUMMARY.json lists the others as `touched`.
 A year that loses its last row is written as an empty partition with the
 same schema, so the published glob stops reading it, and is listed as
-`retired`. Struct fields are sorted, so the schema does not depend on the
+`retired`; --retire names more such years (from a listing of the published
+prefix), and every retired year is rewritten on each build so it keeps the
+current schema. The build writes to OUT_DIR.building and replaces OUT_DIR
+only once every check has passed. Struct fields are sorted, so the schema does not depend on the
 order rows arrive in.
 """
 import argparse
@@ -191,6 +194,9 @@ def main():
     ap.add_argument("--by-year", action="store_true")
     ap.add_argument("--update-from", type=Path,
                     help="a published index: keep its rows except those of --cells")
+    ap.add_argument("--retire", default="",
+                    help="comma-separated partitions (year=YYYY) published but no longer holding "
+                         "rows: each is written empty, with the index schema")
     ap.add_argument("--cells", default="",
                     help="comma-separated cells whose rows ITEMS_DIR replaces (with --update-from)")
     a = ap.parse_args()
@@ -198,12 +204,19 @@ def main():
     drop = {c for c in a.cells.split(",") if c}
     if a.update_from:
         src, dst = a.update_from.resolve(), a.out.resolve()
+        building = dst.with_name(dst.name + ".building")
+        if src == building or building in src.parents:
+            raise SystemExit("--update-from and OUT_DIR must not overlap")
         if src == dst or src in dst.parents or dst in src.parents:
             raise SystemExit("--update-from and OUT_DIR must not overlap")
         if not any(src.glob("**/*.parquet")):
             raise SystemExit(f"--update-from {src} holds no index files")
         old_parts = {str(f.relative_to(src).parent) if f.parent != src else "all"
                      for f in src.glob("**/*.parquet")}
+    # Build beside OUT_DIR and swap it in only at the end, so a refused or
+    # failed build leaves the previous index in place.
+    final_out = a.out
+    a.out = final_out.with_name(final_out.name + ".building")
     if a.out.exists():
         shutil.rmtree(a.out)
     a.out.mkdir(parents=True)
@@ -324,9 +337,10 @@ def main():
     # replaces the published file, so the published glob stops reading the
     # old rows. Its catalog item goes; the empty object stays in the bucket.
     retired = []
-    if a.update_from:
+    gone = (old_parts if a.update_from else set()) | {p for p in a.retire.split(",") if p}
+    if a.by_year and gone - set(parts):
         template = pq.read_schema(a.out / index_file(next(iter(parts))))
-        for part in sorted(old_parts - set(parts)):
+        for part in sorted(gone - set(parts)):
             dst = a.out / index_file(part)
             dst.parent.mkdir(parents=True, exist_ok=True)
             pq.write_table(template.empty_table(), dst, compression="zstd")
@@ -339,11 +353,14 @@ def main():
     summary = {"rows": len(ids), "partitions": parts, "newest_published": published[:10],
                "assets": dict(tally), "relative_hrefs_resolved": RESOLVED["assets"],
                "missing_assets": sorted(missing)}
+    summary["retired"] = retired
     if a.update_from:
         summary["touched"] = sorted(touched & set(parts))
-        summary["retired"] = retired
+    if final_out.exists():
+        shutil.rmtree(final_out)
+    a.out.rename(final_out)
     a.summary.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
-    print(a.out, len(ids), "rows,", len(parts), "partitions")
+    print(final_out, len(ids), "rows,", len(parts), "partitions")
 
 
 if __name__ == "__main__":

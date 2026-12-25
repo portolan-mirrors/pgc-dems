@@ -1,7 +1,7 @@
 # Grade pass 2: A
 
 No invented claims; five areas at A lift the B areas (one drift-prone sentence, shared mosaic
-palette, near-copy sibling mosaic READMEs) to A. Graded the local tree at 018e489 with the
+palette, near-copy sibling READMEs: six mosaic pairs and one REMA strip pair) to A. Graded the local tree at 018e489 with the
 published data in place; rashid 0 errors, 0 warnings; 41 of 41 code blocks and every claim check passed.
 
 | Area | Grade | Main reason |
@@ -13,7 +13,7 @@ published data in place; rashid 0 errors, 0 warnings; 41 of 41 code blocks and e
 | Visuals | B | one shared mosaic palette and style (F2); loose polar frames (F3) |
 | Organization | A | project, then one collection per PGC product, decades for strips |
 | Maintenance | A | updated and via on every object; generated docs; daily sync |
-| Concision | B | 7 README.md pairs at 0.9 or more (F4); a strip note in the mosaic table (F5) |
+| Concision | B | 7 README.md pairs at 0.9 or more, six mosaic and one strip (F4); a strip note in the mosaic table (F5) |
 
 A requirements: all met (registry waived). A+: not met (candid: accuracy not quantified;
 experience: mosaic styles do not vary).

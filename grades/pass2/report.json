@@ -37,11 +37,11 @@
   },
   "maintenance": {
    "grade": "A",
-   "summary": "Every catalog, collection and year item has updated (none missing in /nodes) and a via link to PGC's STAC; contact email, navigation links, generated docs, daily sync."
+   "summary": "Every catalog and collection in /nodes has updated (none missing); root, project catalogs and collections link PGC's HTML pages as via and its STAC JSON as canonical; decade catalogs and the generated year items (e.g. catalog/rema/rema-strips-s2s041-2m/2020s/year-2024/year-2024.json) carry updated and a via link to PGC's collection JSON. Contact email, navigation links, generated docs, daily sync."
   },
   "concision": {
    "grade": "B",
-   "summary": "No AGENTS.md pair at 0.9 or more (/agents_similarity); 7 README.md pairs at 0.9 or more, all sibling mosaic resolutions or releases (/readme_similarity)."
+   "summary": "No AGENTS.md pair at 0.9 or more (/agents_similarity); 7 README.md pairs at 0.9 or more (/readme_similarity): six sibling mosaic pairs and the REMA s2s042 and s2s041 strip pair."
   }
  },
  "a_requirements": {
@@ -153,7 +153,7 @@
    },
    "quote": null,
    "fact": "/readme_similarity",
-   "evidence": "7 README.md pairs at 0.9 or more, e.g. REMA v2.0 2 m and 10 m at 0.935: the checksums, partitions, provenance and licence sections differ only in numbers.",
+   "evidence": "7 README.md pairs at 0.9 or more: six mosaic pairs (e.g. REMA v2.0 2 m and 10 m at 0.935) and REMA s2s042 with s2s041 at 0.909; the checksums, partitions, provenance and licence sections differ only in numbers.",
    "fix": "Move the per-collection checksum and provenance paragraphs into a table in the project README."
   },
   {

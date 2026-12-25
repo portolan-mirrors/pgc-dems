@@ -17,14 +17,14 @@ Mosaic v2.0 was released in October 2022 (median-style method). The 10m tiles ar
 
 ## Quickstart
 
-How many strip DEMs went into each tile, as a histogram: where REMA's surface rests on few DEMs, its `mad` and `count` rasters deserve a look:
+How many unique stereo pairs went into each tile, as a histogram: where REMA's surface rests on few pairs, its `mad` and `count` rasters deserve a look:
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT least(("pgc:num_components" // 25) * 25, 200) AS dems_from, count(*) AS tiles
+SELECT least(("pgc:num_components" // 25) * 25, 200) AS pairs_from, count(*) AS tiles
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-10m/index/tiles.parquet')
-GROUP BY ALL ORDER BY dems_from;
+GROUP BY ALL ORDER BY pairs_from;
 ```
 
 Open any linked COG with GDAL, rasterio or another COG reader. PGC's bucket allows anonymous
@@ -40,7 +40,7 @@ an MD5 `file:checksum` (12 GB); the rest are multipart objects with only
 
 - **Shaded relief tinted by elevation** (default)
 
-Each style's description is in its `style` link in [collection.json](collection.json).
+Each style's description is the `description` of its asset with the `style` role in [collection.json](collection.json).
 
 ## Schema
 

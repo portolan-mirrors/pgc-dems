@@ -22,7 +22,7 @@ The tiles whose newest contributing strip is oldest: where v3.0 is most out of d
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT id, end_datetime AS newest_strip, "pgc:num_components" AS dems
+SELECT id, end_datetime AS newest_strip, "pgc:num_components" AS pairs
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v3-0-10m/index/tiles.parquet')
 ORDER BY end_datetime LIMIT 5;
 ```
@@ -40,7 +40,7 @@ an MD5 `file:checksum` (0 GB); the rest are multipart objects with only
 
 - **Shaded relief tinted by elevation** (default)
 
-Each style's description is in its `style` link in [collection.json](collection.json).
+Each style's description is the `description` of its asset with the `style` role in [collection.json](collection.json).
 
 ## Schema
 

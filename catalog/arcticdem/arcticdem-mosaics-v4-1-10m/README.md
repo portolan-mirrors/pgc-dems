@@ -41,7 +41,7 @@ an MD5 `file:checksum` (28 GB); the rest are multipart objects with only
 
 - **Shaded relief tinted by elevation** (default)
 
-Each style's description is in its `style` link in [collection.json](collection.json).
+Each style's description is the `description` of its asset with the `style` role in [collection.json](collection.json).
 
 ## Schema
 

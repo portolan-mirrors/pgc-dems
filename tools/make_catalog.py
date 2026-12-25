@@ -789,8 +789,9 @@ SELECT count(*) AS strips, min(datetime) AS first, max(datetime) AS last
 FROM read_parquet('{glob_of(sx)}', hive_partitioning = true);
 ```
 
-Each strip collection's AGENTS.md has a quality filter, and each mosaic collection's a point
-query. To read an elevation, take `assets.dem.href` from a row and open the COG with GDAL or
+Each collection's AGENTS.md has recipes for what that release, resolution and project is used
+for; the [ArcticDEM s2s041](arcticdem/arcticdem-strips-s2s041-2m/AGENTS.md) guide has a quality
+filter and the [REMA 32 m](rema/rema-mosaics-v2-0-32m/AGENTS.md) guide a point query. To read an elevation, take `assets.dem.href` from a row and open the COG with GDAL or
 rasterio. It is in its project's CRS (polar stereographic for ArcticDEM and REMA, the strip's UTM
 zone for EarthDEM), so transform your point first.
 
@@ -815,8 +816,10 @@ SET s3_region = 'us-west-2';
 SELECT count(*) FROM m HAVING count(*) FILTER (WHERE pair IN (SELECT pair FROM s)) * 2 <= count(*)
 -->
 
-No other column joins collections. Rows of different releases or resolutions are different
-products, not duplicates.
+Mosaic versions of one project and resolution share a tile grid, so `pgc:tile` joins them (the
+[ArcticDEM v3.0 2 m](arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md) guide compares v3.0 with
+v4.1 that way). No other column joins collections. Rows of different releases or resolutions are
+different products, not duplicates.
 
 ## Quirks that produce silently wrong answers
 
@@ -867,7 +870,7 @@ def column_reference(kind: str, colls: list[dict]) -> str:
             "| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate "
             "`s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part "
             "objects only) `file:checksum`. Which asset keys a row has depends on the release and "
-            "resolution: each collection README lists its own, with counts. |"]
+            "resolution: each collection README lists its own, with a count where only some rows have one. |"]
     rows += [f"| `{k}` | {d} |" for k, d in sorted(seen.items())]
     if kind == "strips":
         rows.append("| `year` | Hive partition key, from the path: the year of "
@@ -904,7 +907,7 @@ def queries(c: dict, st: dict) -> str:
     lon, lat = POINTS[c["project"]]
     cid = c["id"]
     point = ("The tiles that cover a point, with the URL of each DEM COG:\n\n" + sql(
-        SPATIAL + f"""SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
+        SPATIAL + f"""SELECT id, "pgc:num_components" AS pairs, assets.dem.href AS dem
 FROM read_parquet('{g}')
 WHERE ST_Intersects(geometry, ST_Point({lon}, {lat}));"""))
     if c["kind"] == "strips":
@@ -924,16 +927,18 @@ ORDER BY matchtag DESC LIMIT 5;"""))
 SELECT year, coalesce(s2s041, 0) AS s2s041, s2s042
 FROM new LEFT JOIN old USING (year) ORDER BY year DESC LIMIT 5;"""))
     if cid == "rema-strips-s2s042-2m":
-        return ("Strips per satellite in the last two years, from the sensor code in the id "
-                "(`WV01`, `WV02`, `WV03`, `GE01`, or a cross-track pair such as `W1W2`):\n\n" + sql(
+        return ("Strips per sensor code in the last two years, from the id: a single satellite "
+                "(`WV01`, `WV02`, `WV03`, `GE01`) for in-track pairs, or a cross-track pair code "
+                "such as `W1W2`, counted on its own:\n\n" + sql(
                     HEAD + f"""SELECT split_part(id, '_', 3) AS sensor, year, count(*) AS strips
 FROM read_parquet('{g}', hive_partitioning = true)
 WHERE year >= {int(y) - 1}
 GROUP BY ALL ORDER BY year DESC, strips DESC;"""))
     if cid == "arcticdem-strips-s2s041-2m":
         jlon, jlat = -49.9, 69.17  # Jakobshavn Isbrae (Sermeq Kujalleq), Greenland
-        return ("A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest "
-                "glacier in Greenland, per year, with the best match-point density of each year:\n\n"
+        return ("A time series at one point on Jakobshavn Isbrae (Sermeq Kujalleq), the fastest "
+                "glacier in Greenland: the five most recent years with strips there, with the count "
+                "and the best match-point density of each year (drop the `LIMIT` for every year):\n\n"
                 + sql(SPATIAL + f"""SELECT year, count(*) AS strips, max("pgc:valid_area_matchtag_density") AS best_matchtag
 FROM read_parquet('{g}', hive_partitioning = true)
 WHERE bbox.xmin <= {jlon} AND bbox.xmax >= {jlon} AND bbox.ymin <= {jlat} AND bbox.ymax >= {jlat}
@@ -957,12 +962,13 @@ SELECT id, round(assets.dem."file:size" / 1e9, 2) AS dem_gb
 FROM read_parquet('{g}') WHERE "pgc:supertile" = (SELECT st FROM s) ORDER BY id;""")
     if cid == "arcticdem-mosaics-v3-0-2m":
         new = glob_of(BY_ID["arcticdem-mosaics-v4-1-2m"])
-        return ("v3.0 beside v4.1 for the supertiles around a point: how many strip DEMs each "
-                "version merged into each subtile (a join across the two mosaic versions):\n\n" + sql(
+        return ("v3.0 beside v4.1 for the supertiles around a point: how many unique stereo pairs "
+                "each version merged into each subtile (a join on `pgc:tile` across the two mosaic "
+                "versions):\n\n" + sql(
                     SPATIAL + f"""WITH old AS (SELECT "pgc:supertile" AS st, "pgc:tile" AS tile, "pgc:num_components" AS v30
                   FROM read_parquet('{g}') WHERE ST_DWithin(geometry, ST_Point({lon}, {lat}), 1)),
      new AS (SELECT "pgc:tile" AS tile, "pgc:num_components" AS v41 FROM read_parquet('{new}'))
-SELECT st, tile, v30, v41 FROM old LEFT JOIN new USING (tile) ORDER BY tile LIMIT 8;"""))
+SELECT st, tile, v30 AS v30_pairs, v41 AS v41_pairs FROM old LEFT JOIN new USING (tile) ORDER BY tile LIMIT 8;"""))
     if cid == "arcticdem-mosaics-v4-1-10m":
         b = (lon - 5, lat - 2, lon + 5, lat + 2)
         return ("A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around "
@@ -975,42 +981,45 @@ WHERE bbox.xmin <= {b[2]} AND bbox.xmax >= {b[0]} AND bbox.ymin <= {b[3]} AND bb
     if cid == "arcticdem-mosaics-v3-0-10m":
         return ("The tiles whose newest contributing strip is oldest: where v3.0 is most out of "
                 "date, and v4.1 or the strips are the better source:\n\n" + sql(
-                    HEAD + f"""SELECT id, end_datetime AS newest_strip, "pgc:num_components" AS dems
+                    HEAD + f"""SELECT id, end_datetime AS newest_strip, "pgc:num_components" AS pairs
 FROM read_parquet('{g}')
 ORDER BY end_datetime LIMIT 5;"""))
     if cid == "arcticdem-mosaics-v4-1-32m":
         return ("The whole domain at 32 m: how many tiles and DEM bytes a full download takes, and "
-                "the tiles built from the most strip DEMs, where the `count` and `mad` rasters say "
+                "the tiles built from the most unique stereo pairs, where the `count` and `mad` rasters say "
                 "the most:\n\n" + sql(HEAD + f"""SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb,
        min(start_datetime) AS first_strip, max(end_datetime) AS last_strip
-FROM read_parquet('{g}');""") + "\n\n" + sql(HEAD + f"""SELECT id, "pgc:num_components" AS dems, assets.count.href AS count_cog, assets.mad.href AS mad_cog
+FROM read_parquet('{g}');""") + "\n\n" + sql(HEAD + f"""SELECT id, "pgc:num_components" AS pairs, assets.count.href AS count_cog, assets.mad.href AS mad_cog
 FROM read_parquet('{g}')
-ORDER BY dems DESC LIMIT 5;"""))
+ORDER BY pairs DESC LIMIT 5;"""))
     if cid == "arcticdem-mosaics-v3-0-32m":
         strips = glob_of(BY_ID["arcticdem-strips-s2s041-2m"])
-        return ("The strips behind one tile: unnest the tile's `pgc:pairname_ids` and find each "
-                "pair's s2s041 strip segments (a join from a mosaic to the strips):\n\n" + sql(
-                    SPATIAL + f"""WITH t AS (SELECT unnest("pgc:pairname_ids") AS pair FROM read_parquet('{g}')
+        return ("Later strips from the same imagery as one tile: unnest the tile's `pgc:pairname_ids` "
+                "and find the s2s041 segments of those stereo pairs that meet the tile. s2s041 "
+                "(2022) reprocessed the imagery after v3.0 (2018) was built, so these are segments "
+                "of the same pairs, not the exact strips v3.0 merged:\n\n" + sql(
+                    SPATIAL + f"""WITH t AS (SELECT unnest("pgc:pairname_ids") AS pair, geometry AS tile FROM read_parquet('{g}')
            WHERE ST_Intersects(geometry, ST_Point({lon}, {lat})))
 SELECT s.id, s.datetime, s.assets.dem.href AS dem
 FROM read_parquet('{strips}', hive_partitioning = false) s
-JOIN t ON s."pgc:pairname" = t.pair
+JOIN t ON s."pgc:pairname" = t.pair AND ST_Intersects(s.geometry, t.tile)
 ORDER BY s.datetime DESC LIMIT 5;"""))
     if cid == "rema-mosaics-v2-0-2m":
         tlon, tlat = -106.8, -75.5  # Thwaites Glacier
         return ("The 2 m subtiles over Thwaites Glacier, with the date span of the strips merged "
                 "into each and the URL of its `mad` raster (median absolute deviation):\n\n" + sql(
-                    SPATIAL + f"""SELECT id, start_datetime::DATE AS first_strip, end_datetime::DATE AS last_strip,
+                    SPATIAL + f"""SET TimeZone = 'UTC';
+SELECT id, start_datetime::DATE AS first_strip, end_datetime::DATE AS last_strip,
        assets.mad.href AS mad_cog
 FROM read_parquet('{g}')
 WHERE ST_DWithin(geometry, ST_Point({tlon}, {tlat}), 0.5)
 ORDER BY id;"""))
     if cid == "rema-mosaics-v2-0-10m":
-        return ("How many strip DEMs went into each tile, as a histogram: where REMA's surface rests "
-                "on few DEMs, its `mad` and `count` rasters deserve a look:\n\n" + sql(
-                    HEAD + f"""SELECT least(("pgc:num_components" // 25) * 25, 200) AS dems_from, count(*) AS tiles
+        return ("How many unique stereo pairs went into each tile, as a histogram: where REMA's "
+                "surface rests on few pairs, its `mad` and `count` rasters deserve a look:\n\n" + sql(
+                    HEAD + f"""SELECT least(("pgc:num_components" // 25) * 25, 200) AS pairs_from, count(*) AS tiles
 FROM read_parquet('{g}')
-GROUP BY ALL ORDER BY dems_from;"""))
+GROUP BY ALL ORDER BY pairs_from;"""))
     if cid == "rema-mosaics-v2-0-32m":
         return ("The whole continent at 32 m: tiles, DEM bytes and the date span of the strips:\n\n"
                 + sql(HEAD + f"""SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb,
@@ -1085,7 +1094,9 @@ def strip_asset_rows(st: dict) -> str:
     unknown = set(keys) - set(STRIP_ASSETS)
     if unknown:
         raise SystemExit(f"strip asset keys with no description: {sorted(unknown)}")
-    return "\n".join(f"| `{k}` | {STRIP_ASSETS[k][0]} | {STRIP_ASSETS[k][1]} | {n(keys[k])} |"
+    rows = max(keys.values())
+    return "\n".join(f"| `{k}` | {STRIP_ASSETS[k][0]} | {STRIP_ASSETS[k][1]}"
+                     + ("" if keys[k] == rows else f" Only {n(keys[k])} rows have it.") + " |"
                      for k in STRIP_ASSETS if k in keys)
 
 
@@ -1095,8 +1106,8 @@ def mosaic_asset_list(st: dict) -> str:
     if unknown:
         raise SystemExit(f"mosaic asset keys with no description: {sorted(unknown)}")
     rows = max(keys.values())
-    return ", ".join(f"`{k}` ({MOSAIC_ASSETS[k]}" + ("" if keys[k] == rows else f"; {n(keys[k])} rows")
-                     + ")" for k in MOSAIC_ASSETS if k in keys)
+    return ", ".join(f"`{k}`" + ("" if keys[k] == rows else f" ({n(keys[k])} rows)")
+                     for k in MOSAIC_ASSETS if k in keys)
 
 
 def null_proj_note(c: dict, st: dict) -> str:
@@ -1176,19 +1187,20 @@ SELECT id FROM read_parquet('{glob_of(c)}', hive_partitioning = false)
 WHERE regexp_matches(id, '_lsf_seg[0-9]+$') IS DISTINCT FROM "pgc:is_lsf" LIMIT 1
 -->
 
-| Asset | File | What it is (from PGC's guide) | Rows with it |
-|---|---|---|---:|
+| Asset | File | What it is (from PGC's guide) |
+|---|---|---|
 {strip_asset_rows(st)}
 
 Strips are in {proj['crs_name']}. From s2s040 on, the strip DEM rasters are not masked: apply the
 `mask` bitmask yourself where you need the quality filter."""
                if strips else
                f"""Each row is one {'50 by 50 km subtile' if c['res'] == '2m' else '100 by 100 km tile'} in {proj['crs_name']}, with heights in metres above the WGS84 ellipsoid.
-Ids follow {'`<supertile>_<subtile>_<resolution>_<version>`' if c['res'] == '2m' else '`<supertile>_<resolution>_<version>`'}. Each row links {', '.join(f'`{k}`' for k in MOSAIC_ASSETS if k in st['asset_keys'])}
+Ids follow {'`<supertile>_<subtile>_<resolution>_<version>`' if c['res'] == '2m' else '`<supertile>_<resolution>_<version>`'}. Each row links {mosaic_asset_list(st)}
 (see `assets` in [collection.json](collection.json) for what each is).""")
     style_lines = "\n".join(f"- **{t}**{' (default)' if i == 0 else ''}"
                             for i, (t, _, d) in enumerate(styles.values())) + (
-        "\n\nEach style's description is in its `style` link in [collection.json](collection.json).")
+        "\n\nEach style's description is the `description` of its asset with the `style` role in "
+        "[collection.json](collection.json).")
     return f"""# {coll['title']}
 
 {nav_line(f'{cpath(c)}/collection.json')}
@@ -1343,7 +1355,7 @@ TIME_NOTE_STRIPS = ("- `datetime` equals `start_datetime`, the earlier image's a
                     "fields PGC recommends filtering on (over land-water edges, use only the matchtag "
                     "density).")
 TIME_NOTE_MOSAICS = ("- `start_datetime` and `end_datetime` bound the dates of the contributing strips; "
-                     "`pgc:num_components` counts them.")
+                     "`pgc:num_components` counts their unique stereo pairs.")
 
 
 def coll_agents(c: dict, st: dict) -> str:

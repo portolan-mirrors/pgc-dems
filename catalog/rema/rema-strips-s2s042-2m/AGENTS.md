@@ -22,7 +22,7 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-Strips per satellite in the last two years, from the sensor code in the id (`WV01`, `WV02`, `WV03`, `GE01`, or a cross-track pair such as `W1W2`):
+Strips per sensor code in the last two years, from the id: a single satellite (`WV01`, `WV02`, `WV03`, `GE01`) for in-track pairs, or a cross-track pair code such as `W1W2`, counted on its own:
 
 ```sql
 INSTALL httpfs; LOAD httpfs;

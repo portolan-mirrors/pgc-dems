@@ -80,7 +80,7 @@ asset whose file is in the bucket and `file:checksum` where that file is a singl
 
 | Column | Description |
 |---|---|
-| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. Which asset keys a row has depends on the release and resolution: each collection README lists its own, with counts. |
+| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. Which asset keys a row has depends on the release and resolution: each collection README lists its own, with a count where only some rows have one. |
 | `bbox` | Bounding box of `geometry`, in degrees (`xmin`, `ymin`, `xmax`, `ymax`). It is the GeoParquet covering column, so a filter on it skips row groups. A footprint across the antimeridian has a bbox from -180 to 180. |
 | `collection` | PGC's STAC API collection id. Mosaic ids keep the dot of the version (`arcticdem-mosaics-v4.1-2m`), which this catalog's collection ids make a hyphen; strip ids are the same in both. |
 | `constellation` | `maxar` in every row: the source imagery is from the Maxar (now Vantor) constellation. |
@@ -133,7 +133,7 @@ asset whose file is in the bucket and `file:checksum` where that file is a singl
 
 | Column | Description |
 |---|---|
-| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. Which asset keys a row has depends on the release and resolution: each collection README lists its own, with counts. |
+| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. Which asset keys a row has depends on the release and resolution: each collection README lists its own, with a count where only some rows have one. |
 | `bbox` | Bounding box of `geometry`, in degrees (`xmin`, `ymin`, `xmax`, `ymax`). It is the GeoParquet covering column, so a filter on it skips row groups. A footprint across the antimeridian has a bbox from -180 to 180. |
 | `collection` | PGC's STAC API collection id. Mosaic ids keep the dot of the version (`arcticdem-mosaics-v4.1-2m`), which this catalog's collection ids make a hyphen; strip ids are the same in both. |
 | `constellation` | `maxar` in every row: the source imagery is from the Maxar (now Vantor) constellation. |

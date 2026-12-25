@@ -42,8 +42,9 @@ SELECT count(*) AS strips, min(datetime) AS first, max(datetime) AS last
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = true);
 ```
 
-Each strip collection's AGENTS.md has a quality filter, and each mosaic collection's a point
-query. To read an elevation, take `assets.dem.href` from a row and open the COG with GDAL or
+Each collection's AGENTS.md has recipes for what that release, resolution and project is used
+for; the [ArcticDEM s2s041](arcticdem/arcticdem-strips-s2s041-2m/AGENTS.md) guide has a quality
+filter and the [REMA 32 m](rema/rema-mosaics-v2-0-32m/AGENTS.md) guide a point query. To read an elevation, take `assets.dem.href` from a row and open the COG with GDAL or
 rasterio. It is in its project's CRS (polar stereographic for ArcticDEM and REMA, the strip's UTM
 zone for EarthDEM), so transform your point first.
 
@@ -74,8 +75,10 @@ WITH m AS (SELECT DISTINCT unnest("pgc:pairname_ids") AS pair
 SELECT count(*) FROM m HAVING count(*) FILTER (WHERE pair IN (SELECT pair FROM s)) * 2 <= count(*)
 -->
 
-No other column joins collections. Rows of different releases or resolutions are different
-products, not duplicates.
+Mosaic versions of one project and resolution share a tile grid, so `pgc:tile` joins them (the
+[ArcticDEM v3.0 2 m](arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md) guide compares v3.0 with
+v4.1 that way). No other column joins collections. Rows of different releases or resolutions are
+different products, not duplicates.
 
 ## Quirks that produce silently wrong answers
 

@@ -19,15 +19,15 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 WHERE regexp_matches(id, '_lsf_seg[0-9]+$') IS DISTINCT FROM "pgc:is_lsf" LIMIT 1
 -->
 
-| Asset | File | What it is (from PGC's guide) | Rows with it |
-|---|---|---|---:|
-| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file | 606,436 |
-| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud | 606,436 |
-| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated | 606,436 |
-| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m | 606,436 |
-| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied | 606,436 |
-| `metadata` | `*_mdf.txt` | Metadata text file | 606,436 |
-| `readme` | `*_readme.txt` | File contents and data disclaimer | 606,436 |
+| Asset | File | What it is (from PGC's guide) |
+|---|---|---|
+| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file |
+| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud |
+| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated |
+| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m |
+| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied |
+| `metadata` | `*_mdf.txt` | Metadata text file |
+| `readme` | `*_readme.txt` | File contents and data disclaimer |
 
 Strips are in NSIDC Sea Ice Polar Stereographic North (EPSG:3413). From s2s040 on, the strip DEM rasters are not masked: apply the
 `mask` bitmask yourself where you need the quality filter.
@@ -36,7 +36,7 @@ Release s2s041 dates from October 2022 (data mask included, not applied; improve
 
 ## Quickstart
 
-A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier in Greenland, per year, with the best match-point density of each year:
+A time series at one point on Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier in Greenland: the five most recent years with strips there, with the count and the best match-point density of each year (drop the `LIMIT` for every year):
 
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
@@ -73,7 +73,7 @@ an MD5 `file:checksum` (4.9 TB); the rest are multipart objects with only
 - **Strip density, then strips by acquisition year** (default)
 - **Strip density, then strips by match-point density**
 
-Each style's description is in its `style` link in [collection.json](collection.json).
+Each style's description is the `description` of its asset with the `style` role in [collection.json](collection.json).
 
 ## Schema
 

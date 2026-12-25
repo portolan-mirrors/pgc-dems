@@ -19,15 +19,15 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 WHERE regexp_matches(id, '_lsf_seg[0-9]+$') IS DISTINCT FROM "pgc:is_lsf" LIMIT 1
 -->
 
-| Asset | File | What it is (from PGC's guide) | Rows with it |
-|---|---|---|---:|
-| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file | 26,350 |
-| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud | 26,350 |
-| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated | 26,350 |
-| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m | 26,350 |
-| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied | 26,350 |
-| `metadata` | `*_mdf.txt` | Metadata text file | 26,350 |
-| `readme` | `*_readme.txt` | File contents and data disclaimer | 26,350 |
+| Asset | File | What it is (from PGC's guide) |
+|---|---|---|
+| `dem` | `*_dem.tif` | 32-bit floating point elevation raster. The primary file |
+| `mask` | `*_bitmask.tif` | 3-bit raster of data quality masks: edge, water and cloud |
+| `matchtag` | `*_matchtag.tif` | 1 where a pixel came from a stereo match, 0 where interpolated |
+| `hillshade` | `*_dem_10m_shade.tif` | 8-bit hillshade at 10 m |
+| `hillshade_masked` | `*_dem_10m_shade_masked.tif` | The hillshade with the bitmask applied |
+| `metadata` | `*_mdf.txt` | Metadata text file |
+| `readme` | `*_readme.txt` | File contents and data disclaimer |
 
 Strips are in NSIDC Sea Ice Polar Stereographic North (EPSG:3413). From s2s040 on, the strip DEM rasters are not masked: apply the
 `mask` bitmask yourself where you need the quality filter.
@@ -61,7 +61,7 @@ an MD5 `file:checksum` (193 GB); the rest are multipart objects with only
 - **Strip density, then strips by acquisition year** (default)
 - **Strip density, then strips by match-point density**
 
-Each style's description is in its `style` link in [collection.json](collection.json).
+Each style's description is the `description` of its asset with the `style` role in [collection.json](collection.json).
 
 ## Schema
 

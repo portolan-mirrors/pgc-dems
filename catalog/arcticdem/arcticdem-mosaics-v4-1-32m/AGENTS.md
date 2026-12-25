@@ -16,7 +16,7 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-The whole domain at 32 m: how many tiles and DEM bytes a full download takes, and the tiles built from the most strip DEMs, where the `count` and `mad` rasters say the most:
+The whole domain at 32 m: how many tiles and DEM bytes a full download takes, and the tiles built from the most unique stereo pairs, where the `count` and `mad` rasters say the most:
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
@@ -29,7 +29,7 @@ FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.count.href AS count_cog, assets.mad.href AS mad_cog
+SELECT id, "pgc:num_components" AS pairs, assets.count.href AS count_cog, assets.mad.href AS mad_cog
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v4-1-32m/index/tiles.parquet')
-ORDER BY dems DESC LIMIT 5;
+ORDER BY pairs DESC LIMIT 5;
 ```

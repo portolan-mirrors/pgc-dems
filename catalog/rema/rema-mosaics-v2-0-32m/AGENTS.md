@@ -31,7 +31,7 @@ The tiles that cover a point, with the URL of each DEM COG:
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
+SELECT id, "pgc:num_components" AS pairs, assets.dem.href AS dem
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-32m/index/tiles.parquet')
 WHERE ST_Intersects(geometry, ST_Point(-85.62, -78.52));
 ```

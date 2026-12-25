@@ -22,7 +22,7 @@ The tiles that cover a point, with the URL of each DEM COG:
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
+SELECT id, "pgc:num_components" AS pairs, assets.dem.href AS dem
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v4-1-2m/index/tiles.parquet')
 WHERE ST_Intersects(geometry, ST_Point(-38.46, 72.58));
 ```
@@ -51,7 +51,7 @@ an MD5 `file:checksum` (91 GB); the rest are multipart objects with only
 
 - **Shaded relief tinted by elevation** (default)
 
-Each style's description is in its `style` link in [collection.json](collection.json).
+Each style's description is the `description` of its asset with the `style` role in [collection.json](collection.json).
 
 ## Schema
 

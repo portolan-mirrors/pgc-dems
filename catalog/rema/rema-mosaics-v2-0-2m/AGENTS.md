@@ -21,6 +21,7 @@ The 2 m subtiles over Thwaites Glacier, with the date span of the strips merged 
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
+SET TimeZone = 'UTC';
 SELECT id, start_datetime::DATE AS first_strip, end_datetime::DATE AS last_strip,
        assets.mad.href AS mad_cog
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-2m/index/tiles.parquet')

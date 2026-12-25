@@ -43,4 +43,4 @@ bucket (`s3://pgc-opendata-dems`, us-west-2, anonymous, CORS open). In DuckDB, `
 ### Mosaics
 
 - `pgc:supertile` names the PGC folder the item sits in (100 by 100 km supertile).
-- `start_datetime` and `end_datetime` bound the dates of the contributing strips; `pgc:num_components` counts them.
+- `start_datetime` and `end_datetime` bound the dates of the contributing strips; `pgc:num_components` counts their unique stereo pairs.

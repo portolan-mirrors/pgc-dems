@@ -16,12 +16,12 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-How many strip DEMs went into each tile, as a histogram: where REMA's surface rests on few DEMs, its `mad` and `count` rasters deserve a look:
+How many unique stereo pairs went into each tile, as a histogram: where REMA's surface rests on few pairs, its `mad` and `count` rasters deserve a look:
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT least(("pgc:num_components" // 25) * 25, 200) AS dems_from, count(*) AS tiles
+SELECT least(("pgc:num_components" // 25) * 25, 200) AS pairs_from, count(*) AS tiles
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-10m/index/tiles.parquet')
-GROUP BY ALL ORDER BY dems_from;
+GROUP BY ALL ORDER BY pairs_from;
 ```

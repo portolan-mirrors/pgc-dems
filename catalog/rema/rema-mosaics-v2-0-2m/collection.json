@@ -113,7 +113,7 @@
     {
       "name": "assets",
       "type": "struct",
-      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`. In this collection: `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `metadata` (`*_meta.txt` text file)."
+      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. In this collection: `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `metadata` (`*_meta.txt` text file)."
     },
     {
       "name": "bbox",
@@ -285,9 +285,9 @@
         "thumbnail"
       ],
       "title": "Overview of the collection",
-      "description": "The default style at the full extent of the collection, over a basemap.",
-      "file:size": 256066,
-      "file:checksum": "12203b39926fed7fcfc5458c38eaf744eb481f7e07b60bcd0fd3a81f037cc118dfe7"
+      "description": "The default style over the Antarctic Peninsula, one part of the collection, over a basemap.",
+      "file:size": 165692,
+      "file:checksum": "122066278b1e1899933d846e1c2f8268d84dd6a8ebe299f45f6edcc8269ffa6ef413"
     },
     "overview": {
       "href": "./overview.tif",

@@ -495,7 +495,7 @@ def publish_pending() -> int:
     run(PY, TOOLS / "publish.py", "--confirm")
     # The checkpoint moves only once the published catalog is the snapshot,
     # byte for byte. A retry republishes it.
-    verify_published_catalog(Path(g["catalog"]))
+    verify_published_catalog(g["files"])
     run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["checkpoint"])
     PENDING.unlink()
     shutil.rmtree(stage_root, ignore_errors=True)
@@ -536,11 +536,16 @@ def restore_catalog() -> int:
     return 0
 
 
-def verify_published_catalog(snap: Path) -> None:
-    """Every file of the snapshot, read back over HTTPS, has the snapshot's
-    bytes: the proof of what the metadata upload sent."""
+def verify_published_catalog(files: dict[str, str]) -> None:
+    """Every publishable catalog file of the generation's manifest, read back
+    over HTTPS, has its recorded digest: the proof of what the metadata
+    upload sent."""
     import urllib.error
-    want = manifest(snap)
+    from publish import is_publishable
+    want = {k.removeprefix("catalog/"): v for k, v in files.items()
+            if k.startswith("catalog/") and is_publishable(Path(k.removeprefix("catalog/")))}
+    if not want:
+        raise SystemExit("the generation's manifest lists no catalog files")
     bad = []
     for rel, digest in sorted(want.items()):
         req = urllib.request.Request(f"{PUBLIC}/{rel}", headers={"Cache-Control": "no-cache"})

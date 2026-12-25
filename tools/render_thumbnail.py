@@ -2,10 +2,12 @@
 """Render each collection's thumbnail.png with a running chiitiler server.
 
 Adapted from the portolan-thumbnails skill (render_one.sh, buildstyle.py and
-frame.py). It frames the collection bbox to 3:2 in Web Mercator and draws the
+frame.py). It frames the collection bbox (or, for the mosaic resolutions named
+in tools/pgc.py THUMB_FOCUS, one region of it) to 3:2 in Web Mercator and draws the
 collection's overview COG, which every default style shows at the full
-extent, over the Esri World Light Gray canvas. chiitiler reads no COG, so the
-overview is first copied to a temporary raster MBTiles with GDAL. It then runs
+extent, over the Esri World Light Gray canvas. chiitiler reads no COG, so GDAL
+cuts the overview to the frame as one PNG, which a local HTTP server hands to
+chiitiler as an image source (raster tiles would leave seams). It then runs
 the skill's Gate 1: a probe with no basemap must differ from a blank render
 and be at least 15% larger. Only a render that passes replaces the thumbnail;
 otherwise the previous image stays and the script exits 3. Gate 2, looking at
@@ -21,6 +23,7 @@ Start chiitiler first (the skill's start_server.sh flags are stale):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import math
@@ -35,6 +38,8 @@ CATALOG = ROOT / "catalog"
 BASEMAP = ("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/"
            "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}")
 R = 6378137.0
+sys.path.insert(0, str(ROOT / "tools"))
+from pgc import THUMB_FOCUS  # noqa: E402
 
 
 def mx(lon: float) -> float:
@@ -93,29 +98,53 @@ def clip(port: int, style: dict, bbox: tuple, size: int) -> bytes:
         return r.read()
 
 
+@contextlib.contextmanager
+def serve(directory: Path):
+    """A local HTTP server for one directory, for chiitiler to fetch from."""
+    import functools
+    import http.server
+    import threading
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
+    handler.log_message = lambda *a, **k: None
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    try:
+        yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
 def render(port: int, coll_dir: Path, overview: Path, size: int) -> bool:
     coll = json.loads((coll_dir / "collection.json").read_text())
+    focus = THUMB_FOCUS.get(coll["id"])
+    bbox = frame(*(focus[1:] if focus else coll["extent"]["spatial"]["bbox"][0]))
+    w, s, e, n = bbox
     with tempfile.TemporaryDirectory() as td:
-        mb = Path(td) / "overview.mbtiles"
-        # The overview is on the zoom-6 grid, so the MBTiles' base level is 6;
-        # gdaladdo adds 5 down to 0, which a whole-hemisphere frame needs.
-        subprocess.run(["gdal_translate", "-q", "-of", "MBTILES", "-co", "TILE_FORMAT=PNG",
-                        str(overview), str(mb)], check=True)
-        subprocess.run(["gdaladdo", "-q", "-r", "average", str(mb), "2", "4", "8", "16", "32", "64"],
+        # The overview, cut to the frame and sized for it, as one PNG that the
+        # style draws as an image source. (Raster tiles leave one-pixel seams
+        # between tiles at a fractional zoom; one image has no tile edges.)
+        cut = Path(td) / "frame.tif"
+        subprocess.run(["gdalwarp", "-q", "-overwrite", "-t_srs", "EPSG:3857", "-r", "average",
+                        "-te", str(mx(w)), str(my(s)), str(mx(e)), str(my(n)),
+                        "-ts", str(size * 2), "0", str(overview), str(cut)], check=True)
+        subprocess.run(["gdal_translate", "-q", "-of", "PNG", str(cut), str(Path(td) / "frame.png")],
                        check=True)
-        src = {"type": "raster", "tiles": [f"mbtiles://{mb}/{{z}}/{{x}}/{{y}}"], "tileSize": 256,
-               "minzoom": 0, "maxzoom": 6}
-        white = {"id": "background", "type": "background", "paint": {"background-color": "#ffffff"}}
-        layer = {"id": "overview", "type": "raster", "source": "data"}
-        render = {"version": 8, "sources": {"data": src, "basemap": {
-            "type": "raster", "tiles": [BASEMAP], "tileSize": 256}},
-            "layers": [white, {"id": "basemap", "type": "raster", "source": "basemap",
-                               "paint": {"raster-opacity": 0.55}}, layer]}
-        probe = {"version": 8, "sources": {"data": src}, "layers": [white, layer]}
-        blank = {"version": 8, "sources": {}, "layers": [white]}
-        bbox = frame(*coll["extent"]["spatial"]["bbox"][0])
-        image = clip(port, render, bbox, size)
-        p, b = clip(port, probe, bbox, 256), clip(port, blank, bbox, 256)
+        with serve(Path(td)) as base:
+            src = {"type": "image", "url": f"{base}/frame.png",
+                   "coordinates": [[w, n], [e, n], [e, s], [w, s]]}
+            white = {"id": "background", "type": "background",
+                     "paint": {"background-color": "#ffffff"}}
+            layer = {"id": "overview", "type": "raster", "source": "data"}
+            render = {"version": 8, "sources": {"data": src, "basemap": {
+                "type": "raster", "tiles": [BASEMAP], "tileSize": 256}},
+                "layers": [white, {"id": "basemap", "type": "raster", "source": "basemap",
+                                   "paint": {"raster-opacity": 0.55}}, layer]}
+            probe = {"version": 8, "sources": {"data": src}, "layers": [white, layer]}
+            blank = {"version": 8, "sources": {}, "layers": [white]}
+            image = clip(port, render, bbox, size)
+            p, b = clip(port, probe, bbox, 256), clip(port, blank, bbox, 256)
     if hashlib.sha256(p).digest() == hashlib.sha256(b).digest() or len(p) < len(b) * 1.15:
         print(f"{coll['id']}: gate1=FAIL probe={len(p)} blank={len(b)}; the previous thumbnail stays")
         return False

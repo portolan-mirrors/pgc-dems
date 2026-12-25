@@ -103,8 +103,8 @@ PGC_QUERY_LOCAL=1 $PY tests/test_queries.py
 ```
 
 Start chiitiler with `CHIITILER_PORT=13601 CHIITILER_PROCESSES=0 CHIITILER_CACHE_METHOD=none
-npx tsx src/main.ts` in its checkout. It reads no COG, so `tools/render_thumbnail.py` copies
-each overview to a temporary raster MBTiles first.
+npx tsx src/main.ts` in its checkout. It reads no COG, so `tools/render_thumbnail.py` cuts each
+overview to the frame as one PNG and serves it to chiitiler as an image source.
 
 ### Publishing and the sync
 

@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pgc import (ABOUT, ACK_POLICY, ACK_SERVICES, BUCKET_URL, BY_ID, CITED_VERSION, COLLECTIONS,  # noqa: E402
                  CONTACT, LICENSE_URL, PRODUCTS_GUIDE, PROJECTS, PUBLIC, REMA_PAPER, REPO,
-                 S3_BASE, SLUG, STAC_API, STAC_ROOT, citation, index_file)
+                 S3_BASE, SLUG, STAC_API, STAC_ROOT, THUMB_FOCUS, citation, index_file)
 from columns import describe_columns as _describe_columns  # noqa: E402
 
 
@@ -38,7 +38,8 @@ def describe_columns(c: dict, schema: list) -> list[dict]:
         if col["name"] == "assets":
             col["description"] = (
                 "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` "
-                "href, `file:size` and, for single-part objects, `file:checksum`. In this "
+                "href, and, where the file is in PGC's bucket, `file:size` and (single-part objects "
+                "only) `file:checksum`. In this "
                 "collection: " + ", ".join(
                     f"`{k}` ({names[k][1] if c['kind'] == 'strips' else names[k]})"
                     for k in names if k in keys) + ".")
@@ -391,7 +392,9 @@ def make_collection(c: dict) -> dict:
         assets["thumbnail"] = {
             "href": "./thumbnail.png", "type": "image/png", "roles": ["thumbnail"],
             "title": "Overview of the collection",
-            "description": "The default style at the full extent of the collection, over a basemap.",
+            "description": (f"The default style over {THUMB_FOCUS[c['id']][0]}, one part of the "
+                            "collection, over a basemap." if c["id"] in THUMB_FOCUS else
+                            "The default style at the full extent of the collection, over a basemap."),
             **file_info(thumb)}
     ov = st["overview"]
     if strips:
@@ -849,9 +852,9 @@ def column_reference(kind: str, colls: list[dict]) -> str:
                 seen.setdefault(col["name"], col["description"])
     rows = ["| Column | Description |", "|---|---|",
             "| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate "
-            "`s3` href, `file:size` and, for single-part objects, `file:checksum`. Which asset keys "
-            "a row has depends on the release and resolution: each collection README lists its "
-            "own, with counts. |"]
+            "`s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part "
+            "objects only) `file:checksum`. Which asset keys a row has depends on the release and "
+            "resolution: each collection README lists its own, with counts. |"]
     rows += [f"| `{k}` | {d} |" for k, d in sorted(seen.items())]
     if kind == "strips":
         rows.append("| `year` | Hive partition key, from the path: the year of "
@@ -1080,7 +1083,7 @@ def mosaic_asset_list(st: dict) -> str:
     unknown = set(keys) - set(MOSAIC_ASSETS)
     if unknown:
         raise SystemExit(f"mosaic asset keys with no description: {sorted(unknown)}")
-    return ", ".join(f"`{k}` ({MOSAIC_ASSETS[k]})" for k in MOSAIC_ASSETS if k in keys)
+    return ", ".join(f"`{k}` ({MOSAIC_ASSETS[k]}; {n(keys[k])} rows)" for k in MOSAIC_ASSETS if k in keys)
 
 
 def null_proj_note(c: dict, st: dict) -> str:

@@ -225,7 +225,9 @@ def main():
         r = inp.resolve()
         if r == out_r or out_r in r.parents or r in out_r.parents:
             raise SystemExit(f"OUT_DIR {final_out} overlaps {inp}: it is replaced wholesale")
-    linked = [f for f in [*a.items.glob("*.ndjson"), *((a.update_from.rglob("*.parquet"))
+    # Symlinks anywhere under the inputs are refused: a linked directory is
+    # skipped by the globs, so its rows would silently go missing.
+    linked = [f for f in [*a.items.iterdir(), *((a.update_from.rglob("*"))
                           if a.update_from else [])] if f.is_symlink()]
     if linked or a.listing.is_symlink():
         raise SystemExit(f"symlinked input files are refused: {linked[:3] or [a.listing]}")
@@ -274,7 +276,13 @@ def build(a, final_out: Path) -> None:
                 raise SystemExit(f"{cell}: items given for a cell not named in --cells")
             touched.add(part_of(item["properties"]))
             self_href = next((l["href"] for l in item.get("links", []) if l.get("rel") == "self"), "")
-            new_keys.add(self_href.removeprefix(BASE))
+            key = self_href.removeprefix(BASE)
+            parts = key.split("/")
+            if len(parts) != 6 or parts[4] != cell:
+                raise SystemExit(f"{item['id']}: self link {self_href!r} is not under cell {cell}")
+            if key in new_keys:
+                raise SystemExit(f"{item['id']}: self link {self_href!r} repeats")
+            new_keys.add(key)
             yield enrich(item, listing, missing)
         if a.update_from:
             for item in old_items(a.update_from, None):

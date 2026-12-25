@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -243,13 +244,14 @@ with tempfile.TemporaryDirectory() as td:
     # Failures.
     write_items(t / "dup", base + [base[1]])
     r = build(t / "dup", t / "listing.parquet", t / "E", t / "E.json", "--by-year")
-    check(r.returncode != 0 and "duplicate" in r.stderr, "a repeated id did not fail")
+    check(r.returncode != 0 and ("duplicate" in r.stderr or "repeats" in r.stderr), "a repeated id did not fail")
     wrong = copy.deepcopy(base)
     wrong[0]["properties"]["pgc:geocell"] = "n70w039"
     write_items(t / "wrong", wrong)
     (t / "wrong" / "n70w040.ndjson").write_text(json.dumps(wrong[0]) + "\n")
     r = build(t / "wrong", t / "listing.parquet", t / "F", t / "F.json", "--by-year")
-    check(r.returncode != 0 and "sits in" in r.stderr, "an item under the wrong cell did not fail")
+    check(r.returncode != 0 and ("sits in" in r.stderr or "is not under cell" in r.stderr),
+          "an item under the wrong cell did not fail")
     write_listing(t / "short.parquet", base[1:], json_items=base)
     r = build(t / "items", t / "short.parquet", t / "G", t / "G.json", "--by-year")
     check(r.returncode == 0 and len(json.loads((t / "G.json").read_text())["missing_assets"]) == 2,
@@ -271,6 +273,19 @@ with tempfile.TemporaryDirectory() as td:
                   json_items=base[:-1] + [item("n70w039", 9, "2021-01-01T10:00:00Z")])
     r = build(t / "items", t / "swap.parquet", t / "S", t / "S.json", "--by-year")
     check(r.returncode != 0 and "differ from the listing" in r.stderr, "a substituted item did not fail")
+    # Two rows with one self link (distinct ids) are refused.
+    twin = copy.deepcopy(base[1])
+    twin["id"] = twin["id"] + "_twin"
+    write_items(t / "twin", base + [twin])
+    r = build(t / "twin", t / "listing.parquet", t / "U", t / "U.json", "--by-year")
+    check(r.returncode != 0 and "repeats" in r.stderr, "a repeated self link was accepted")
+    # A symlinked partition directory in the update source is refused.
+    shutil.copytree(t / "A", t / "Alink")
+    shutil.rmtree(t / "Alink" / "year=2020")
+    (t / "Alink" / "year=2020").symlink_to(t / "A" / "year=2020")
+    r = build(t / "upd", t / "upd-listing.parquet", t / "V", t / "V.json", "--by-year",
+              "--update-from", t / "Alink", "--cells", "n70w039")
+    check(r.returncode != 0 and "symlinked" in r.stderr, "a symlinked partition directory was accepted")
     # Symlinked input shards are refused.
     (t / "linked").mkdir()
     (t / "linked" / "n70w040.ndjson").symlink_to(t / "items" / "n70w040.ndjson")

@@ -150,3 +150,16 @@ def index_file(part: str) -> str:
 def overview_source(c: dict) -> str:
     """The collection whose 32 m VRT the mosaic overview is built from (same version)."""
     return BY_ID[f"{c['project']}-mosaics-{c['version'].replace('.', '-')}-32m"]["id"]
+
+
+# Thumbnail frames. Mosaic collections of one version share one overview, so
+# each resolution's thumbnail frames a different part of it: a detail for 2 m,
+# a region for 10 m, the whole domain for 32 m. (name, west, south, east, north)
+THUMB_FOCUS = {
+    "arcticdem-mosaics-v4-1-2m": ("Svalbard", 9.0, 76.3, 34.0, 80.9),
+    "arcticdem-mosaics-v4-1-10m": ("Greenland", -75.0, 59.0, -10.0, 84.0),
+    "arcticdem-mosaics-v3-0-2m": ("Iceland", -25.0, 63.0, -13.0, 67.0),
+    "arcticdem-mosaics-v3-0-10m": ("Alaska", -170.0, 54.0, -130.0, 72.0),
+    "rema-mosaics-v2-0-2m": ("the Antarctic Peninsula", -75.0, -75.0, -55.0, -63.0),
+    "rema-mosaics-v2-0-10m": ("the coast of East Antarctica", 60.0, -72.0, 120.0, -64.0),
+}

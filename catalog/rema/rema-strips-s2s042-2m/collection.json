@@ -126,7 +126,7 @@
     {
       "name": "assets",
       "type": "struct",
-      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`. In this collection: `dem` (32-bit floating point elevation raster. The primary file), `mask` (3-bit raster of data quality masks: edge, water and cloud), `matchtag` (1 where a pixel came from a stereo match, 0 where interpolated), `hillshade` (8-bit hillshade at 10 m), `hillshade_masked` (The hillshade with the bitmask applied), `metadata` (Metadata text file), `readme` (File contents and data disclaimer)."
+      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. In this collection: `dem` (32-bit floating point elevation raster. The primary file), `mask` (3-bit raster of data quality masks: edge, water and cloud), `matchtag` (1 where a pixel came from a stereo match, 0 where interpolated), `hillshade` (8-bit hillshade at 10 m), `hillshade_masked` (The hillshade with the bitmask applied), `metadata` (Metadata text file), `readme` (File contents and data disclaimer)."
     },
     {
       "name": "bbox",
@@ -367,8 +367,8 @@
       ],
       "title": "Overview of the collection",
       "description": "The default style at the full extent of the collection, over a basemap.",
-      "file:size": 255328,
-      "file:checksum": "1220fafe3861c8cab9a88b226aa7069f3c44cea6c91525a3af0f199916cf8a9664f1"
+      "file:size": 226042,
+      "file:checksum": "122046b8b7bb422c861c8b1bbc15f4f3007c413f1cfd2a7286391ee089f7c5a5aa5b"
     },
     "overview": {
       "href": "./overview.tif",

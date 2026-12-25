@@ -12,7 +12,7 @@ An index of the 9,126 tiles of the ArcticDEM DEM mosaic v4.1 at 2m, one row per 
 Each row is one mosaic tile in NSIDC Sea Ice Polar Stereographic North (EPSG:3413): the DEM in metres above the WGS84
 ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
 `<supertile>_<subtile>_<resolution>_<version>`. The tiles of this collection link these files from
-`assets` (descriptions from PGC's guide): `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `datamask` (1 where heights come purely from SETSM), `metadata` (`*_meta.txt` text file). Tiles are
+`assets` (descriptions from PGC's guide): `dem` (32-bit elevation; 9,126 rows), `hillshade` (10 m hillshade; 9,126 rows), `mad` (median absolute deviation of the contributing DEMs; 9,126 rows), `count` (number of contributing DEMs; 9,126 rows), `mindate` (earliest contributing date, in days since 2000-01-01; 9,126 rows), `maxdate` (latest contributing date, in days since 2000-01-01; 9,126 rows), `datamask` (1 where heights come purely from SETSM; 9,126 rows), `metadata` (`*_meta.txt` text file; 9,126 rows). Tiles are
 50 by 50 km subtiles.
 
 Mosaic v4.1 was released in July 2023 (median-style method). The 2m tiles are the full-resolution surface. How strips, mosaics, versions and resolutions relate is in the [catalog README](../../README.md#strips-and-mosaics).

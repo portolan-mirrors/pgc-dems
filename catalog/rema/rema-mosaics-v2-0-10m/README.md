@@ -12,7 +12,7 @@ An index of the 1,523 tiles of the REMA DEM mosaic v2.0 at 10m, one row per tile
 Each row is one mosaic tile in Antarctic Polar Stereographic (EPSG:3031): the DEM in metres above the WGS84
 ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
 `<supertile>_<resolution>_<version>`. The tiles of this collection link these files from
-`assets` (descriptions from PGC's guide): `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `metadata` (`*_meta.txt` text file). Tiles are
+`assets` (descriptions from PGC's guide): `dem` (32-bit elevation; 1,523 rows), `hillshade` (10 m hillshade; 1,523 rows), `mad` (median absolute deviation of the contributing DEMs; 1,523 rows), `count` (number of contributing DEMs; 1,523 rows), `mindate` (earliest contributing date, in days since 2000-01-01; 1,523 rows), `maxdate` (latest contributing date, in days since 2000-01-01; 1,523 rows), `metadata` (`*_meta.txt` text file; 1,523 rows). Tiles are
 100 by 100 km.
 
 Mosaic v2.0 was released in October 2022 (median-style method). The 10m tiles are a reduced-resolution version of the 2 m surface, for regional work. How strips, mosaics, versions and resolutions relate is in the [catalog README](../../README.md#strips-and-mosaics).

@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory() as td:
 
         sync.run = fake_run
         real_verify = sync.verify_published_catalog
-        sync.verify_published_catalog = lambda snap: None
+        sync.verify_published_catalog = lambda files: None
         try:
             sync.publish_pending()
             ok = True

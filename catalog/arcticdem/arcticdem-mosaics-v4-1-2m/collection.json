@@ -105,7 +105,7 @@
     {
       "name": "assets",
       "type": "struct",
-      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`. In this collection: `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `datamask` (1 where heights come purely from SETSM), `metadata` (`*_meta.txt` text file)."
+      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, and, where the file is in PGC's bucket, `file:size` and (single-part objects only) `file:checksum`. In this collection: `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `datamask` (1 where heights come purely from SETSM), `metadata` (`*_meta.txt` text file)."
     },
     {
       "name": "bbox",
@@ -277,9 +277,9 @@
         "thumbnail"
       ],
       "title": "Overview of the collection",
-      "description": "The default style at the full extent of the collection, over a basemap.",
-      "file:size": 241299,
-      "file:checksum": "12200cbc0aee203ab454d1d0440dc2c2901e65d1bdf126c0a69a344646e90e16840c"
+      "description": "The default style over Svalbard, one part of the collection, over a basemap.",
+      "file:size": 131500,
+      "file:checksum": "122045f632ced033fe771372f5d60948591ebdc939d8606adb2fb28e0c6376e9cc8d"
     },
     "overview": {
       "href": "./overview.tif",

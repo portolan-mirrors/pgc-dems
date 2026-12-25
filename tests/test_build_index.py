@@ -201,6 +201,9 @@ with tempfile.TemporaryDirectory() as td:
     check(r.returncode == 0 and json.loads((t / "R.json").read_text())["retired"] == ["year=2019"],
           f"--retire: {r.stderr[-300:]}")
     check(pq.ParquetFile(t / "R/year=2019/items.parquet").metadata.num_rows == 0, "--retire wrote rows")
+    r = build(t / "items", t / "listing.parquet", t / "R3", t / "R3.json", "--by-year",
+              "--retire", "../A/year=2020")
+    check(r.returncode != 0 and "year=YYYY" in r.stderr, "a --retire path outside the index was accepted")
     # A refused build leaves the previous index in place.
     before = (t / "R/year=2020/items.parquet").read_bytes()
     write_items(t / "dup0", base + [base[1]])

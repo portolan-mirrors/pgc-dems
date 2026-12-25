@@ -132,10 +132,15 @@ order instead, so the checkpoint never goes up ahead of its data:
 
 ```bash
 W=../pgc-dems-work/sync-work   # the --work-dir given to tools/sync.py
-$PY tools/upload_data.py --confirm --force --data-dir $W/stage-data   # skip if empty
-$PY tools/publish.py --confirm
-$PY tools/upload_data.py --confirm --force --data-dir $W/stage-checkpoint
+# Each step only if the one before succeeded; the data step only if the run staged data.
+{ [ -z "$(ls -A $W/stage-data 2>/dev/null)" ] ||
+    $PY tools/upload_data.py --confirm --force --data-dir $W/stage-data; } &&
+  $PY tools/publish.py --confirm &&
+  $PY tools/upload_data.py --confirm --force --data-dir $W/stage-checkpoint &&
+  rm -r $W/stage-data $W/stage-checkpoint
 ```
+
+`tools/sync.py` refuses to run while those two directories hold an unpublished generation.
 
 Unset `AWS_ACCESS_KEY_ID` and friends first: these scripts prefer environment keys over the
 profile, and the profile is what points them at data.source.coop. Neither script deletes.

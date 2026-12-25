@@ -39,7 +39,7 @@ A year that loses its last row is written as an empty partition with the
 same schema, so the published glob stops reading it, and is listed as
 `retired`; --retire names more such years (from a listing of the published
 prefix), and every retired year is rewritten on each build so it keeps the
-current schema. The build writes to OUT_DIR.building and replaces OUT_DIR
+current schema. The build writes to a hidden directory beside OUT_DIR and replaces OUT_DIR
 only once every check has passed. Struct fields are sorted, so the schema does not depend on the
 order rows arrive in.
 """
@@ -47,6 +47,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 from collections import Counter
@@ -204,9 +205,6 @@ def main():
     drop = {c for c in a.cells.split(",") if c}
     if a.update_from:
         src, dst = a.update_from.resolve(), a.out.resolve()
-        building = dst.with_name(dst.name + ".building")
-        if src == building or building in src.parents:
-            raise SystemExit("--update-from and OUT_DIR must not overlap")
         if src == dst or src in dst.parents or dst in src.parents:
             raise SystemExit("--update-from and OUT_DIR must not overlap")
         if not any(src.glob("**/*.parquet")):
@@ -215,11 +213,24 @@ def main():
                      for f in src.glob("**/*.parquet")}
     # Build beside OUT_DIR and swap it in only at the end, so a refused or
     # failed build leaves the previous index in place.
+    bad = [p for p in a.retire.split(",") if p and not re.fullmatch(r"year=\d{4}", p)]
+    if bad:
+        raise SystemExit(f"--retire takes year=YYYY partitions only, not {bad}")
     final_out = a.out
-    a.out = final_out.with_name(final_out.name + ".building")
-    if a.out.exists():
-        shutil.rmtree(a.out)
-    a.out.mkdir(parents=True)
+    final_out.parent.mkdir(parents=True, exist_ok=True)
+    # A hidden directory of this run's own: no other path is ever removed,
+    # and the uploaders skip hidden paths if a failed run leaves it behind.
+    a.out = Path(tempfile.mkdtemp(prefix=f".{final_out.name}-", dir=final_out.parent))
+    a.listing_map, a.drop, a.old_parts = listing, drop, old_parts if a.update_from else set()
+    try:
+        build(a, final_out)
+    finally:
+        if a.out.exists():
+            shutil.rmtree(a.out)
+
+
+def build(a, final_out: Path) -> None:
+    listing, drop, old_parts = a.listing_map, a.drop, a.old_parts
     ids, missing = set(), []
     counts = Counter()
     tally = Counter()
@@ -337,7 +348,7 @@ def main():
     # replaces the published file, so the published glob stops reading the
     # old rows. Its catalog item goes; the empty object stays in the bucket.
     retired = []
-    gone = (old_parts if a.update_from else set()) | {p for p in a.retire.split(",") if p}
+    gone = old_parts | {p for p in a.retire.split(",") if p}
     if a.by_year and gone - set(parts):
         template = pq.read_schema(a.out / index_file(next(iter(parts))))
         for part in sorted(gone - set(parts)):

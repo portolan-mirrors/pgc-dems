@@ -372,6 +372,12 @@ def main() -> int:
             raise SystemExit(f"{x} and {y} overlap: the data and work directories must be "
                              "separate from each other and from the repository")
     changed_dir, checkpoint_dir = a.work_dir / "stage-data", a.work_dir / "stage-checkpoint"
+    # A generation staged by an earlier run and not yet published would be
+    # lost if this run replaced it while git keeps its metadata.
+    pending = [d for d in (changed_dir, checkpoint_dir) if d.exists() and any(d.iterdir())]
+    if pending:
+        raise SystemExit(f"{', '.join(map(str, pending))} hold an unpublished generation: publish "
+                         "it (AGENTS.md, Publishing), then delete the directories, before syncing again")
     synced = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     a.work_dir.mkdir(parents=True, exist_ok=True)
     state = json.loads(UPSTREAM.read_text())["collections"] if UPSTREAM.exists() else {}
@@ -383,6 +389,39 @@ def main() -> int:
         checkpoints.append(cp)
     for cid in changed:
         ensure_unchanged_inputs(a.data_dir, cid)
+    # From here the tracked metadata changes. Until both upload trees are
+    # staged, a failure puts it back, so a retry still checks the published
+    # partitions against the checksums of the last published generation.
+    backup = a.work_dir / "tracked-backup"
+    if backup.exists():
+        shutil.rmtree(backup)
+    shutil.copytree(ROOT / "catalog", backup / "catalog")
+    for name in ("stats.json", "schemas.json"):
+        shutil.copy2(TOOLS / name, backup / name)
+    try:
+        regenerate_and_stage(a, changed, synced, uploads, checkpoints, changed_dir, checkpoint_dir)
+    except BaseException:
+        shutil.rmtree(ROOT / "catalog")
+        shutil.copytree(backup / "catalog", ROOT / "catalog")
+        for name in ("stats.json", "schemas.json"):
+            shutil.copy2(backup / name, TOOLS / name)
+        for d in (changed_dir, checkpoint_dir):
+            if d.exists():
+                shutil.rmtree(d)
+        raise
+    state = {"collections": {cid: {k: v for k, v in s.items() if not k.startswith("_")}
+                             for cid, s in now.items()}}
+    UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+    output("changed_dir", str(changed_dir))
+    output("checkpoint_dir", str(checkpoint_dir))
+    # A cell can change without changing any row (a rewritten catalog):
+    # then there is no data to upload, only metadata and the checkpoint.
+    output("has_data", "true" if uploads else "false")
+    output("changed", "true")
+    return 0
+
+
+def regenerate_and_stage(a, changed, synced, uploads, checkpoints, changed_dir, checkpoint_dir):
     run(PY, TOOLS / "compute_stats.py", a.data_dir, a.work_dir, synced, *changed)
     run(PY, TOOLS / "make_catalog.py")
     try:
@@ -398,24 +437,11 @@ def main() -> int:
         elif r.returncode != 0:
             raise SystemExit(f"render_thumbnail.py exited {r.returncode}")
     run(PY, TOOLS / "make_catalog.py")
-    # Stage both upload trees first; tools/upstream.json moves only after.
-    for d in (changed_dir, checkpoint_dir):
-        if d.exists():
-            shutil.rmtree(d)
+    # Stage both upload trees; tools/upstream.json moves only after.
     for f in uploads:
         stage(f, changed_dir / f.relative_to(a.data_dir))
     for cp in checkpoints:
         stage(cp, checkpoint_dir / cp.relative_to(cp.parents[3]))
-    state = {"collections": {cid: {k: v for k, v in s.items() if not k.startswith("_")}
-                             for cid, s in now.items()}}
-    UPSTREAM.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
-    output("changed_dir", str(changed_dir))
-    output("checkpoint_dir", str(checkpoint_dir))
-    # A cell can change without changing any row (a rewritten catalog):
-    # then there is no data to upload, only metadata and the checkpoint.
-    output("has_data", "true" if uploads else "false")
-    output("changed", "true")
-    return 0
 
 
 def stage(src: Path, dst: Path) -> None:

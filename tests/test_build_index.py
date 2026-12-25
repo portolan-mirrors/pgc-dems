@@ -242,16 +242,28 @@ with tempfile.TemporaryDirectory() as td:
           "partitions disagree on their schema")
 
     # Failures.
-    write_items(t / "dup", base + [base[1]])
-    r = build(t / "dup", t / "listing.parquet", t / "E", t / "E.json", "--by-year")
-    check(r.returncode != 0 and ("duplicate" in r.stderr or "repeats" in r.stderr), "a repeated id did not fail")
+    # The same id under a second, listed self link: the duplicate-id check.
+    again = copy.deepcopy(base[1])
+    again["links"][0]["href"] = again["links"][0]["href"].replace(".json", "_again.json")
+    write_items(t / "dup", base + [again])
+    write_listing(t / "dup.parquet", base, json_items=base + [again])
+    r = build(t / "dup", t / "dup.parquet", t / "E", t / "E.json", "--by-year")
+    check(r.returncode != 0 and "duplicate" in r.stderr, f"a repeated id did not fail: {r.stderr[-200:]}")
+    # A geocell property that disagrees with the shard, the self link agreeing.
     wrong = copy.deepcopy(base)
     wrong[0]["properties"]["pgc:geocell"] = "n70w039"
-    write_items(t / "wrong", wrong)
-    (t / "wrong" / "n70w040.ndjson").write_text(json.dumps(wrong[0]) + "\n")
+    write_items(t / "wrong", base[1:])
+    (t / "wrong" / "n70w040.ndjson").write_text(
+        "".join(json.dumps(i) + "\n" for i in [wrong[0], base[1]]))
     r = build(t / "wrong", t / "listing.parquet", t / "F", t / "F.json", "--by-year")
-    check(r.returncode != 0 and ("sits in" in r.stderr or "is not under cell" in r.stderr),
-          "an item under the wrong cell did not fail")
+    check(r.returncode != 0 and "sits in" in r.stderr, f"an item under the wrong cell did not fail: {r.stderr[-200:]}")
+    # A self link under another cell, the property agreeing with the shard.
+    stray = copy.deepcopy(base)
+    stray[0]["links"][0]["href"] = stray[0]["links"][0]["href"].replace("/n70w040/", "/n70w039/")
+    write_items(t / "stray", stray)
+    r = build(t / "stray", t / "listing.parquet", t / "F2", t / "F2.json", "--by-year")
+    check(r.returncode != 0 and "is not under cell" in r.stderr,
+          f"a self link under another cell did not fail: {r.stderr[-200:]}")
     write_listing(t / "short.parquet", base[1:], json_items=base)
     r = build(t / "items", t / "short.parquet", t / "G", t / "G.json", "--by-year")
     check(r.returncode == 0 and len(json.loads((t / "G.json").read_text())["missing_assets"]) == 2,

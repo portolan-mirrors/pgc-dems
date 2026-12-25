@@ -1,0 +1,63 @@
+{
+  "schema": "catalog-grader-report/1",
+  "catalog": "local tree of portolan-mirrors/pgc-dems at 8593d35 (catalog/ with the uploaded data linked in), published root https://data.source.coop/portolan-mirrors/pgc-dems/catalog.json",
+  "repo": "/home/ubuntu/pgc-dems",
+  "grade": "D",
+  "complete": true,
+  "incomplete_reasons": [],
+  "ceiling": {"grade": "none", "reason": "rashid 0.5.2 ran (--no-data) with 0 errors and 0 warnings over 122 files (/rashid)."},
+  "invented_claims": 4,
+  "areas": {
+    "machine-contract": {"grade": "A", "summary": "rashid clean; every table:columns entry described (e.g. /nodes/14/table_columns 31 of 31); coded values (bitmask, matchtag, pgc:is_lsf) explained from PGC's guide."},
+    "honesty": {"grade": "D", "summary": "Four contradicted statements: v3.0 10/32 m assets description, project README column types shown as \"null\", a regional recipe described as 'tiles in a box' that counts bbox overlaps, and a universal file:size claim."},
+    "documentation": {"grade": "A", "summary": "Every level has README and AGENTS; collection docs give creator, counts, vintage, schema, quickstart, limits, provenance, CRS and join keys with sources."},
+    "access": {"grade": "A", "summary": "62 of 62 documented queries ran against the published URLs (/summary/code_blocks_failed = 0), including a cross-release join and partition globs."},
+    "visuals": {"grade": "B", "summary": "Every collection has a passing thumbnail, but the three resolutions of each mosaic version share one identical image, and full-extent polar frames leave the data under a quarter of the frame."},
+    "organization": {"grade": "A", "summary": "Root, then project (ArcticDEM, REMA, EarthDEM), then one collection per PGC product; strip years grouped by decade; ids lowercase, PGC's API ids with dots made hyphens."},
+    "maintenance": {"grade": "A", "summary": "updated set on every object, via/canonical links to PGC's static STAC per object, contact email, navigation links, all docs generated from stats.json."},
+    "concision": {"grade": "C", "summary": "Shared column reference and uses moved up, but collection docs remain near copies across resolutions and projects (/agents_similarity: 40 pairs at 0.9 or more, top 0.977)."}
+  },
+  "a_requirements": {
+    "met": true,
+    "requirements": {
+      "git": {"met": true, "evidence": "/repo/vcs_link_matches_remote true; tools/make_catalog.py builds catalog/ from tools/stats.json."},
+      "ci": {"met": true, "evidence": "/repo/ci_validates_on_pull_request and /repo/ci_checks_docs_on_schedule both true; docs-check.yml runs tests/test_queries.py with PGC_QUERY_REMOTE=1."},
+      "logo": {"met": true, "evidence": "/icon: 64x64 PNG, decodes, 342 colours, not blank; viewed: mountain ridges, clear at small size."},
+      "registry": {"met": true, "evidence": "Waived: registry submission review (/registry/submission true)."}
+    }
+  },
+  "a_plus": {
+    "awarded": false,
+    "requirements": {
+      "rashid-clean": {"met": true, "evidence": "0 errors, 0 warnings (/rashid)."},
+      "candid": {"met": false, "evidence": "Suitable and unsuitable uses and known limits are stated, but accuracy is only 'not verified' with no uncertainty published as data beyond the mad rasters."},
+      "narrative": {"met": true, "evidence": "Project and collection READMEs describe the terrain, satellites, polar coverage and how strips and mosaics are made."},
+      "experience": {"met": false, "evidence": "Sibling mosaic thumbnails are identical, failing distinctness."}
+    }
+  },
+  "computation": [
+    "1. Ceiling: none (rashid 0 errors).",
+    "2. Areas: machine-contract A, honesty D, documentation A, access A, visuals B, organization A, maintenance A, concision C.",
+    "3. Lowest area D; five of the other seven are A, so raised one step to C.",
+    "4. Honesty cap: 4 invented claims cap the grade at D. Grade D.",
+    "5. Ceiling none: D.",
+    "6. Not A: A requirements not applied.",
+    "7. Not A: no A+."
+  ],
+  "findings": [
+    {"id": "F1", "area": "honesty", "severity": "invented", "kind": "contradicted", "where": {"node": "arcticdem/arcticdem-mosaics-v3-0-10m", "file": "collection.json", "line": 106}, "quote": "`hillshade` or `browse` (10 m hillshade), `metadata` (`*_meta.txt`)", "fact": "/nodes/14/table_columns", "evidence": "The v3.0 10 m and 32 m indexes have only `dem` and `metadata` asset hrefs (2,488 rows each); `browse` exists only at 2 m.", "fix": "Generate the assets column description from the measured asset keys of each collection."},
+    {"id": "F2", "area": "honesty", "severity": "invented", "kind": "contradicted", "where": {"node": "arcticdem", "file": "docs/arcticdem/README.md", "line": 96}, "quote": "| `gsd` | `\"null\"` |", "fact": "/nodes/1", "evidence": "The shared column reference took types from s2s042 only; s2s041 has typed, populated gsd and proj:* columns.", "fix": "Keep types in each collection's schema table and share only descriptions."},
+    {"id": "F3", "area": "honesty", "severity": "invented", "kind": "contradicted", "where": {"node": "arcticdem/arcticdem-mosaics-v4-1-10m", "file": "docs/arcticdem__arcticdem-mosaics-v4-1-10m/AGENTS.md", "line": 19}, "quote": "A regional read: the tiles in a box of 10 by 4 degrees around the point and the bytes of", "fact": "/queries", "evidence": "The query filters on bbox overlap only; polar tiles' geographic bboxes can overlap a box their footprints miss, so it counts candidates, not tiles in the box.", "fix": "Add ST_Intersects against ST_MakeEnvelope after the bbox prefilter."},
+    {"id": "F4", "area": "honesty", "severity": "invented", "kind": "contradicted", "where": {"node": "arcticdem", "file": "docs/arcticdem/README.md", "line": 65}, "quote": "Each asset in the indexes carries `file:size`, from a listing of PGC's bucket.", "fact": "/nodes/1", "evidence": "The ArcticDEM s2s041 README lists one asset href (a masked hillshade) that names no object and so has no file:size.", "fix": "Promise file:size only for files present in the bucket and point to the missing-asset notes."},
+    {"id": "F5", "area": "concision", "severity": "major", "kind": "duplicated", "where": {"node": "arcticdem/arcticdem-mosaics-v4-1-2m", "file": "docs/arcticdem__arcticdem-mosaics-v4-1-2m/AGENTS.md", "line": null}, "quote": null, "fact": "/agents_similarity", "evidence": "40 AGENTS.md pairs and 40 README.md pairs at 0.9 similarity or more, mostly same-resolution siblings across versions and projects.", "fix": "Keep each collection's documents to what is its own and give each resolution and release recipes that fit its use."},
+    {"id": "F6", "area": "visuals", "severity": "minor", "kind": "duplicated", "where": {"node": "arcticdem/arcticdem-mosaics-v4-1-10m", "file": "thumbnails/arcticdem__arcticdem-mosaics-v4-1-10m.png", "line": null}, "quote": null, "fact": "/nodes/11/thumbnail", "evidence": "Viewed: the 2, 10 and 32 m thumbnails of each mosaic version are the same image of the whole Arctic in Web Mercator, with the data in the top band.", "fix": "Frame each resolution's thumbnail on a different region so siblings are distinct and the data fills the frame."},
+    {"id": "F7", "area": "visuals", "severity": "minor", "kind": "other", "where": {"node": "arcticdem/arcticdem-mosaics-v3-0-2m", "file": "thumbnails/arcticdem__arcticdem-mosaics-v3-0-2m.png", "line": null}, "quote": null, "fact": "/nodes/12/thumbnail", "evidence": "Viewed: a one-pixel light seam crosses the data along a raster tile row.", "fix": "Draw the overview as one image source instead of raster tiles."}
+  ],
+  "checked": {
+    "collections_read": [".", "arcticdem", "rema", "earthdem", "arcticdem/arcticdem-strips-s2s041-2m", "arcticdem/arcticdem-strips-s2s042-2m", "arcticdem/arcticdem-mosaics-v4-1-2m", "arcticdem/arcticdem-mosaics-v4-1-10m", "arcticdem/arcticdem-mosaics-v4-1-32m", "arcticdem/arcticdem-mosaics-v3-0-2m", "arcticdem/arcticdem-mosaics-v3-0-10m", "rema/rema-strips-s2s041-2m", "rema/rema-strips-s2s042-2m", "rema/rema-mosaics-v2-0-2m", "rema/rema-mosaics-v2-0-10m", "rema/rema-mosaics-v2-0-32m", "earthdem/earthdem-strips-s2s041-2m"],
+    "claims_checked": 120,
+    "unverified": [
+      {"quote": "Absolute horizontal and vertical accuracy have not been verified, PGC's guide says.", "where": {"node": "arcticdem", "file": "docs/arcticdem/README.md", "line": null}, "reason": "Quoted from PGC's products guide; the page was read during the build but not re-fetched by the grader."}
+    ]
+  }
+}

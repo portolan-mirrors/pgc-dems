@@ -53,8 +53,8 @@ file. Each collection README gives its share.
 
 The indexes follow [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet): one row per
 publisher item, with its properties as top-level columns, `assets` as a struct (one field per
-asset key) and `links` as a list of structs. Values are as PGC wrote them, plus `file:size` and
-`file:checksum` on each asset. The same descriptions are in each collection's `table:columns`.
+asset key) and `links` as a list of structs. Values are as PGC wrote them, plus `file:size` on each
+asset whose file is in the bucket and `file:checksum` where that file is a single-part object. The same descriptions are in each collection's `table:columns`.
 
 ### Strips
 

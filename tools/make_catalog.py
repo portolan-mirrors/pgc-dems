@@ -585,8 +585,8 @@ file. Each collection README gives its share.
 
 The indexes follow [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet): one row per
 publisher item, with its properties as top-level columns, `assets` as a struct (one field per
-asset key) and `links` as a list of structs. Values are as PGC wrote them, plus `file:size` and
-`file:checksum` on each asset. The same descriptions are in each collection's `table:columns`.
+asset key) and `links` as a list of structs. Values are as PGC wrote them, plus `file:size` on each
+asset whose file is in the bucket and `file:checksum` where that file is a single-part object. The same descriptions are in each collection's `table:columns`.
 
 {"\n\n".join(f"### {k.capitalize()}\n\n" + column_reference(k, [c for c in mine if c['kind'] == k]) for k in kinds)}
 
@@ -622,8 +622,8 @@ too.
 
 ## Columns that matter
 
-Every index is PGC's STAC items, converted with stac-geoparquet, with `file:size` and
-`file:checksum` added to each asset. The DEMs are not copied: open the hrefs in `assets` in PGC's
+Every index is PGC's STAC items, converted with stac-geoparquet, with `file:size` added to each
+asset whose file is in the bucket and `file:checksum` where that file is a single-part object. The DEMs are not copied: open the hrefs in `assets` in PGC's
 bucket (`s3://pgc-opendata-dems`, us-west-2, anonymous, CORS open). In DuckDB, `SET s3_region =
 'us-west-2'` before reading an s3 glob; no credentials are needed.
 

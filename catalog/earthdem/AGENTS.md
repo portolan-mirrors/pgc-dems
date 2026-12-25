@@ -15,8 +15,8 @@ too.
 
 ## Columns that matter
 
-Every index is PGC's STAC items, converted with stac-geoparquet, with `file:size` and
-`file:checksum` added to each asset. The DEMs are not copied: open the hrefs in `assets` in PGC's
+Every index is PGC's STAC items, converted with stac-geoparquet, with `file:size` added to each
+asset whose file is in the bucket and `file:checksum` where that file is a single-part object. The DEMs are not copied: open the hrefs in `assets` in PGC's
 bucket (`s3://pgc-opendata-dems`, us-west-2, anonymous, CORS open). In DuckDB, `SET s3_region =
 'us-west-2'` before reading an s3 glob; no credentials are needed.
 

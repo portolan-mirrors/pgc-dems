@@ -1,0 +1,209 @@
+{
+ "schema": "catalog-grader-report/1",
+ "catalog": "local tree of portolan-mirrors/pgc-dems at 018e489 (catalog/ with the uploaded data linked in), published root https://data.source.coop/portolan-mirrors/pgc-dems/catalog.json",
+ "repo": "/home/ubuntu/pgc-dems",
+ "grade": "A",
+ "complete": true,
+ "incomplete_reasons": [],
+ "ceiling": {
+  "grade": "none",
+  "reason": "rashid 0.5.2 ran (--no-data) with 0 errors and 0 warnings (/rashid)."
+ },
+ "invented_claims": 0,
+ "areas": {
+  "machine-contract": {
+   "grade": "A",
+   "summary": "rashid 0 errors, 0 warnings; every table:columns entry has a description (e.g. /nodes/26/table_columns); bitmask, matchtag and pgc:is_lsf explained from PGC's guide."
+  },
+  "honesty": {
+   "grade": "B",
+   "summary": "No contradicted claim; 41 code blocks and every claim check hold (/summary). Counts, sizes and dates are generated from stats.json. One hand-written state claim will drift: s2s042 is 'Not in the products guide yet'."
+  },
+  "documentation": {
+   "grade": "A",
+   "summary": "Every level has README and AGENTS; collection docs give creator, counts, vintage, schema, quickstart, limits, provenance, CRS, join keys and citations with sources."
+  },
+  "access": {
+   "grade": "A",
+   "summary": "41 of 41 blocks ran against published URLs (/summary/code_blocks_failed 0), with partition globs, a cross-release join, a mosaic-to-strip join and a pgc:tile join."
+  },
+  "visuals": {
+   "grade": "B",
+   "summary": "14 thumbnails pass, sibling frames now differ, strips have two data-driven styles; but the mosaics share one palette and one style each, and full-extent polar frames leave the data small."
+  },
+  "organization": {
+   "grade": "A",
+   "summary": "Root, project, one collection per PGC product, strip years grouped by decade; ids lowercase, PGC's API ids with dots made hyphens."
+  },
+  "maintenance": {
+   "grade": "A",
+   "summary": "Every catalog, collection and year item has updated (none missing in /nodes) and a via link to PGC's STAC; contact email, navigation links, generated docs, daily sync."
+  },
+  "concision": {
+   "grade": "B",
+   "summary": "No AGENTS.md pair at 0.9 or more (/agents_similarity); 7 README.md pairs at 0.9 or more, all sibling mosaic resolutions or releases (/readme_similarity)."
+  }
+ },
+ "a_requirements": {
+  "met": true,
+  "requirements": {
+   "git": {
+    "met": true,
+    "evidence": "/repo/vcs_link_matches_remote true; tools/make_catalog.py builds catalog/ from tools/stats.json; main pushed at 018e489."
+   },
+   "ci": {
+    "met": true,
+    "evidence": "/repo/ci_validates_on_pull_request and /repo/ci_checks_docs_on_schedule true; docs-check.yml runs tests/test_queries.py against published data."
+   },
+   "logo": {
+    "met": true,
+    "evidence": "/icon: 64x64 PNG, decodes, 342 colours; viewed: gold peaks on navy, clear at small size."
+   },
+   "registry": {
+    "met": true,
+    "evidence": "Waived: registry submission (/registry/submission true)."
+   }
+  }
+ },
+ "a_plus": {
+  "awarded": false,
+  "requirements": {
+   "rashid-clean": {
+    "met": true,
+    "evidence": "0 errors, 0 warnings (/rashid)."
+   },
+   "candid": {
+    "met": false,
+    "evidence": "Uses and limits stated; accuracy only 'not verified' per PGC, with no quantified uncertainty beyond the mad rasters."
+   },
+   "narrative": {
+    "met": true,
+    "evidence": "Project and collection READMEs describe the terrain, satellites, coverage and how strips and mosaics are made."
+   },
+   "experience": {
+    "met": false,
+    "evidence": "Mosaic siblings share one palette and one style each."
+   }
+  }
+ },
+ "computation": [
+  "1. Ceiling: none (rashid 0 errors).",
+  "2. Areas: machine-contract A, honesty B, documentation A, access A, visuals B, organization A, maintenance A, concision B.",
+  "3. Lowest area B; five of the other seven are A, so raise one step: A.",
+  "4. Honesty cap: 0 invented claims, no cap: A.",
+  "5. Ceiling none: A.",
+  "6. A requirements all met (registry waived): A.",
+  "7. A+ not met (candid, experience): A."
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "area": "honesty",
+   "severity": "minor",
+   "kind": "drift-prone",
+   "where": {
+    "node": "",
+    "file": "README.md",
+    "line": null
+   },
+   "quote": "Not in the products guide yet; every item's `published` date is 2026-12-24",
+   "fact": "/nodes/0/README.md",
+   "evidence": "The publish date is generated, but whether PGC's guide describes s2s042 is written by hand and nothing re-checks it.",
+   "fix": "Have the sync probe check the products guide for s2s042 and generate this cell."
+  },
+  {
+   "id": "F2",
+   "area": "visuals",
+   "severity": "minor",
+   "kind": "other",
+   "where": {
+    "node": "rema/rema-mosaics-v2-0-32m",
+    "file": "collection.json",
+    "line": null
+   },
+   "quote": null,
+   "fact": "/nodes/27/styles",
+   "evidence": "Each mosaic collection has one style, the same cividis-like shaded relief across all nine; no style shows count or mad.",
+   "fix": "Add a style over the count or mad overview, or vary the default ramp by project."
+  },
+  {
+   "id": "F3",
+   "area": "visuals",
+   "severity": "minor",
+   "kind": "other",
+   "where": {
+    "node": "arcticdem/arcticdem-mosaics-v3-0-10m",
+    "file": "thumbnail.png",
+    "line": null
+   },
+   "quote": null,
+   "fact": "/nodes/14/thumbnail",
+   "evidence": "Viewed: the Alaska frame ends in a bright rectangle of uncovered Canadian land south of the v3.0 coverage edge; the strip and 32 m frames show the full polar extent with the data in a thin band.",
+   "fix": "Frame the 10 m v3.0 thumbnail inside the coverage and crop full-extent frames to the data's latitude band."
+  },
+  {
+   "id": "F4",
+   "area": "concision",
+   "severity": "minor",
+   "kind": "other",
+   "where": {
+    "node": "rema/rema-mosaics-v2-0-10m",
+    "file": "README.md",
+    "line": null
+   },
+   "quote": null,
+   "fact": "/readme_similarity",
+   "evidence": "7 README.md pairs at 0.9 or more, e.g. REMA v2.0 2 m and 10 m at 0.935: the checksums, partitions, provenance and licence sections differ only in numbers.",
+   "fix": "Move the per-collection checksum and provenance paragraphs into a table in the project README."
+  },
+  {
+   "id": "F5",
+   "area": "concision",
+   "severity": "minor",
+   "kind": "other",
+   "where": {
+    "node": "rema",
+    "file": "README.md",
+    "line": null
+   },
+   "quote": "Null in many strip items; the resolution is also in the id and the collection id.",
+   "fact": "/nodes/16/README.md",
+   "evidence": "The mosaic column table repeats the strip-only gsd note; no mosaic row has a null gsd.",
+   "fix": "Generate the gsd description per kind."
+  }
+ ],
+ "checked": {
+  "collections_read": [
+   ".",
+   "arcticdem",
+   "arcticdem/arcticdem-mosaics-v3-0-10m",
+   "arcticdem/arcticdem-mosaics-v3-0-2m",
+   "arcticdem/arcticdem-mosaics-v3-0-32m",
+   "arcticdem/arcticdem-mosaics-v4-1-10m",
+   "arcticdem/arcticdem-mosaics-v4-1-2m",
+   "arcticdem/arcticdem-mosaics-v4-1-32m",
+   "arcticdem/arcticdem-strips-s2s041-2m",
+   "arcticdem/arcticdem-strips-s2s042-2m",
+   "earthdem",
+   "earthdem/earthdem-strips-s2s041-2m",
+   "rema",
+   "rema/rema-mosaics-v2-0-10m",
+   "rema/rema-mosaics-v2-0-2m",
+   "rema/rema-mosaics-v2-0-32m",
+   "rema/rema-strips-s2s041-2m",
+   "rema/rema-strips-s2s042-2m"
+  ],
+  "claims_checked": 95,
+  "unverified": [
+   {
+    "quote": "Absolute horizontal and vertical accuracy have not been verified, PGC's guide says.",
+    "where": {
+     "node": "arcticdem",
+     "file": "docs/arcticdem/README.md",
+     "line": null
+    },
+    "reason": "Quoted from PGC's products guide; the page was read during the build but not re-fetched by the grader."
+   }
+  ]
+ }
+}

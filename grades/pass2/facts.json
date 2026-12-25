@@ -2,7 +2,7 @@
   "schema": "catalog-grader-facts/1",
   "catalog": "/scratch/tmp/claude-1000/s/688906003831/scratchpad/gradetree",
   "local": true,
-  "collected_at": "2026-12-25T03:03:39Z",
+  "collected_at": "2026-12-25T03:08:13Z",
   "crawl_errors": [],
   "icon": {
     "href": "/scratch/tmp/claude-1000/s/688906003831/scratchpad/gradetree/_assets/icon.png",
@@ -89,7 +89,7 @@
           "2024-12-31 09:47:37+00:00"
         ]
       ],
-      "seconds": 0.34,
+      "seconds": 0.31,
       "environment_error": false,
       "missing_file": false
     },
@@ -111,7 +111,7 @@
           "212253"
         ]
       ],
-      "seconds": 1.0,
+      "seconds": 1.13,
       "environment_error": false,
       "missing_file": false
     },
@@ -155,7 +155,7 @@
           "55"
         ]
       ],
-      "seconds": 0.32,
+      "seconds": 0.31,
       "environment_error": false,
       "missing_file": false
     },
@@ -199,7 +199,7 @@
           "55"
         ]
       ],
-      "seconds": 0.29,
+      "seconds": 0.3,
       "environment_error": false,
       "missing_file": false
     },
@@ -243,7 +243,7 @@
           "0.991483"
         ]
       ],
-      "seconds": 0.91,
+      "seconds": 0.89,
       "environment_error": false,
       "missing_file": false
     },
@@ -299,7 +299,7 @@
           "189006507"
         ]
       ],
-      "seconds": 0.69,
+      "seconds": 0.68,
       "environment_error": false,
       "missing_file": false
     },
@@ -343,7 +343,7 @@
           "0.991483"
         ]
       ],
-      "seconds": 0.77,
+      "seconds": 1.42,
       "environment_error": false,
       "missing_file": false
     },
@@ -399,7 +399,7 @@
           "189006507"
         ]
       ],
-      "seconds": 0.66,
+      "seconds": 0.71,
       "environment_error": false,
       "missing_file": false
     },
@@ -423,7 +423,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v4.1/2m/22_43/22_43_1_1_2m_v4.1_dem.tif"
         ]
       ],
-      "seconds": 0.36,
+      "seconds": 0.35,
       "environment_error": false,
       "missing_file": false
     },
@@ -481,7 +481,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v4.1/2m/22_43/22_43_1_1_2m_v4.1_dem.tif"
         ]
       ],
-      "seconds": 0.29,
+      "seconds": 0.34,
       "environment_error": false,
       "missing_file": false
     },
@@ -515,7 +515,7 @@
           "0.7"
         ]
       ],
-      "seconds": 0.29,
+      "seconds": 0.28,
       "environment_error": false,
       "missing_file": false
     },
@@ -537,7 +537,7 @@
           "3.54"
         ]
       ],
-      "seconds": 0.33,
+      "seconds": 0.3,
       "environment_error": false,
       "missing_file": false
     },
@@ -559,7 +559,7 @@
           "3.54"
         ]
       ],
-      "seconds": 0.36,
+      "seconds": 0.26,
       "environment_error": false,
       "missing_file": false
     },
@@ -635,7 +635,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v4.1/32m/27_35/27_35_32m_v4.1_mad.tif"
         ]
       ],
-      "seconds": 0.23,
+      "seconds": 0.29,
       "environment_error": false,
       "missing_file": false
     },
@@ -661,7 +661,7 @@
           "2021-11-09 00:00:00+00:00"
         ]
       ],
-      "seconds": 0.19,
+      "seconds": 0.21,
       "environment_error": false,
       "missing_file": false
     },
@@ -761,7 +761,7 @@
           "96"
         ]
       ],
-      "seconds": 0.61,
+      "seconds": 0.38,
       "environment_error": false,
       "missing_file": false
     },
@@ -811,7 +811,7 @@
           "96"
         ]
       ],
-      "seconds": 0.36,
+      "seconds": 0.37,
       "environment_error": false,
       "missing_file": false
     },
@@ -855,7 +855,7 @@
           "1"
         ]
       ],
-      "seconds": 0.18,
+      "seconds": 0.2,
       "environment_error": false,
       "missing_file": false
     },
@@ -899,7 +899,7 @@
           "1"
         ]
       ],
-      "seconds": 0.15,
+      "seconds": 0.16,
       "environment_error": false,
       "missing_file": false
     },
@@ -943,7 +943,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m/n73w039/SETSM_s2s041_WV02_20160730_10300100594A0D00_103001005B471100_2m_lsf_seg1_dem.tif"
         ]
       ],
-      "seconds": 2.04,
+      "seconds": 2.14,
       "environment_error": false,
       "missing_file": false
     },
@@ -987,7 +987,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m/n73w039/SETSM_s2s041_WV02_20160730_10300100594A0D00_103001005B471100_2m_lsf_seg1_dem.tif"
         ]
       ],
-      "seconds": 1.81,
+      "seconds": 2.01,
       "environment_error": false,
       "missing_file": false
     },
@@ -1031,7 +1031,7 @@
           "4234"
         ]
       ],
-      "seconds": 0.28,
+      "seconds": 0.32,
       "environment_error": false,
       "missing_file": false
     },
@@ -1125,7 +1125,7 @@
           "2024"
         ]
       ],
-      "seconds": 0.37,
+      "seconds": 0.35,
       "environment_error": false,
       "missing_file": false
     },
@@ -1175,7 +1175,7 @@
           "2024"
         ]
       ],
-      "seconds": 0.28,
+      "seconds": 0.26,
       "environment_error": false,
       "missing_file": false
     },
@@ -1225,7 +1225,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/2m/26_16/26_16_2_1_2m_v2.0_mad.tif"
         ]
       ],
-      "seconds": 0.36,
+      "seconds": 0.33,
       "environment_error": false,
       "missing_file": false
     },
@@ -1275,7 +1275,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/2m/26_16/26_16_2_1_2m_v2.0_mad.tif"
         ]
       ],
-      "seconds": 0.34,
+      "seconds": 0.25,
       "environment_error": false,
       "missing_file": false
     },
@@ -1313,7 +1313,7 @@
           "97"
         ]
       ],
-      "seconds": 0.23,
+      "seconds": 0.21,
       "environment_error": false,
       "missing_file": false
     },
@@ -1351,7 +1351,7 @@
           "97"
         ]
       ],
-      "seconds": 0.15,
+      "seconds": 0.19,
       "environment_error": false,
       "missing_file": false
     },
@@ -1377,7 +1377,7 @@
           "2021-10-26 00:00:00+00:00"
         ]
       ],
-      "seconds": 0.21,
+      "seconds": 0.17,
       "environment_error": false,
       "missing_file": false
     },
@@ -1401,9 +1401,28 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif"
         ]
       ],
-      "seconds": 0.26,
+      "seconds": 0.28,
       "environment_error": false,
       "missing_file": false
+    },
+    {
+      "node": "rema/rema-mosaics-v2-0-32m",
+      "doc": "README.md",
+      "line": 48,
+      "lang": "python",
+      "code": "import duckdb, rasterio\nfrom rasterio.warp import transform\n\nlon, lat = -85.62, -78.52\nhref = duckdb.sql(f\"\"\"\n  INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;\n  SELECT assets.dem.href FROM read_parquet('https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-32m/index/tiles.parquet')\n  WHERE ST_Intersects(geometry, ST_Point({lon}, {lat}))\"\"\").fetchall()[0][0]\nwith rasterio.open(href) as src:\n    xs, ys = transform(\"EPSG:4326\", src.crs, [lon], [lat])\n    print(href, next(src.sample([(xs[0], ys[0])]))[0])",
+      "followed_by": "Run on 2026-12-25, it printed `https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif` and `4497.8594`: metres above the WGS84 ellipsoid.",
+      "ok": true,
+      "exit_code": 0,
+      "stdout": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif 4497.8594\n",
+      "stderr": "",
+      "seconds": 1.79,
+      "environment_error": false,
+      "missing_file": false,
+      "packages": [
+        "duckdb",
+        "rasterio"
+      ]
     },
     {
       "node": "rema/rema-mosaics-v2-0-32m",
@@ -1451,7 +1470,7 @@
           "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif"
         ]
       ],
-      "seconds": 0.24,
+      "seconds": 0.29,
       "environment_error": false,
       "missing_file": false
     },
@@ -1490,7 +1509,7 @@
           "208.9"
         ]
       ],
-      "seconds": 0.23,
+      "seconds": 0.18,
       "environment_error": false,
       "missing_file": false
     },
@@ -1546,7 +1565,7 @@
           "859593905"
         ]
       ],
-      "seconds": 0.62,
+      "seconds": 0.73,
       "environment_error": false,
       "missing_file": false
     },
@@ -1585,7 +1604,7 @@
           "208.9"
         ]
       ],
-      "seconds": 0.2,
+      "seconds": 0.17,
       "environment_error": false,
       "missing_file": false
     },
@@ -1641,7 +1660,7 @@
           "859593905"
         ]
       ],
-      "seconds": 0.67,
+      "seconds": 0.64,
       "environment_error": false,
       "missing_file": false
     }
@@ -1657,7 +1676,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.26,
+      "seconds": 0.24,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1672,7 +1691,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.24,
+      "seconds": 0.25,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1687,7 +1706,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 1.06,
+      "seconds": 0.98,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1702,7 +1721,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.21,
+      "seconds": 0.22,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1732,7 +1751,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.2,
+      "seconds": 0.18,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1747,7 +1766,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.27,
+      "seconds": 0.23,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1762,7 +1781,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.22,
+      "seconds": 0.26,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1792,7 +1811,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.32,
+      "seconds": 0.83,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1807,7 +1826,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.66,
+      "seconds": 0.59,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1822,7 +1841,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.35,
+      "seconds": 0.32,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1837,7 +1856,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.34,
+      "seconds": 0.33,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1852,7 +1871,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.27,
+      "seconds": 0.26,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1867,7 +1886,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.28,
+      "seconds": 0.24,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1882,7 +1901,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.15,
+      "seconds": 0.14,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1912,7 +1931,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.15,
+      "seconds": 0.13,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1927,7 +1946,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.13,
+      "seconds": 0.15,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1942,7 +1961,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.11,
+      "seconds": 0.1,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -1987,7 +2006,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.22,
+      "seconds": 0.21,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2002,7 +2021,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.2,
+      "seconds": 0.17,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2017,7 +2036,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.23,
+      "seconds": 0.22,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2047,7 +2066,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.33,
+      "seconds": 0.38,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2062,7 +2081,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.32,
+      "seconds": 0.31,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2077,7 +2096,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.31,
+      "seconds": 0.29,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2092,7 +2111,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.33,
+      "seconds": 0.3,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2107,7 +2126,7 @@
         "count_star()"
       ],
       "rows": [],
-      "seconds": 0.33,
+      "seconds": 0.31,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2122,7 +2141,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.28,
+      "seconds": 0.27,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2137,7 +2156,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.46,
+      "seconds": 0.25,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2182,7 +2201,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.16,
+      "seconds": 0.15,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2197,7 +2216,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.19,
+      "seconds": 0.18,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2227,7 +2246,7 @@
         "id"
       ],
       "rows": [],
-      "seconds": 0.27,
+      "seconds": 0.21,
       "environment_error": false,
       "missing_file": false,
       "claim_holds": true
@@ -2443,19 +2462,9 @@
       "ratio": 0.935
     },
     {
-      "a": "rema/rema-mosaics-v2-0-10m",
-      "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.921
-    },
-    {
       "a": "arcticdem/arcticdem-mosaics-v3-0-2m",
       "b": "arcticdem/arcticdem-mosaics-v3-0-32m",
       "ratio": 0.918
-    },
-    {
-      "a": "rema/rema-mosaics-v2-0-2m",
-      "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.917
     },
     {
       "a": "arcticdem/arcticdem-mosaics-v3-0-2m",
@@ -2486,11 +2495,6 @@
       "a": "arcticdem/arcticdem-mosaics-v4-1-32m",
       "b": "arcticdem/arcticdem-mosaics-v3-0-10m",
       "ratio": 0.897
-    },
-    {
-      "a": "arcticdem/arcticdem-mosaics-v4-1-32m",
-      "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.896
     },
     {
       "a": "arcticdem/arcticdem-mosaics-v4-1-2m",
@@ -2578,9 +2582,14 @@
       "ratio": 0.846
     },
     {
-      "a": "arcticdem/arcticdem-mosaics-v4-1-10m",
+      "a": "rema/rema-mosaics-v2-0-10m",
       "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.844
+      "ratio": 0.845
+    },
+    {
+      "a": "rema/rema-mosaics-v2-0-2m",
+      "b": "rema/rema-mosaics-v2-0-32m",
+      "ratio": 0.842
     },
     {
       "a": "arcticdem/arcticdem-mosaics-v3-0-2m",
@@ -2593,9 +2602,9 @@
       "ratio": 0.838
     },
     {
-      "a": "arcticdem/arcticdem-mosaics-v3-0-10m",
+      "a": "arcticdem/arcticdem-mosaics-v4-1-32m",
       "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.834
+      "ratio": 0.826
     },
     {
       "a": "arcticdem/arcticdem-mosaics-v3-0-2m",
@@ -2613,29 +2622,39 @@
       "ratio": 0.822
     },
     {
-      "a": "arcticdem/arcticdem-mosaics-v4-1-2m",
-      "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.817
-    },
-    {
       "a": "arcticdem/arcticdem-mosaics-v3-0-32m",
       "b": "rema/rema-mosaics-v2-0-2m",
       "ratio": 0.816
     },
     {
-      "a": "arcticdem/arcticdem-mosaics-v3-0-2m",
-      "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.804
-    },
-    {
-      "a": "arcticdem/arcticdem-mosaics-v3-0-32m",
-      "b": "rema/rema-mosaics-v2-0-32m",
-      "ratio": 0.804
-    },
-    {
       "a": "arcticdem/arcticdem-strips-s2s041-2m",
       "b": "rema/rema-strips-s2s042-2m",
       "ratio": 0.787
+    },
+    {
+      "a": "arcticdem/arcticdem-strips-s2s042-2m",
+      "b": "rema/rema-strips-s2s042-2m",
+      "ratio": 0.781
+    },
+    {
+      "a": "rema/rema-strips-s2s041-2m",
+      "b": "earthdem/earthdem-strips-s2s041-2m",
+      "ratio": 0.779
+    },
+    {
+      "a": "arcticdem/arcticdem-mosaics-v4-1-10m",
+      "b": "rema/rema-mosaics-v2-0-32m",
+      "ratio": 0.777
+    },
+    {
+      "a": "arcticdem/arcticdem-mosaics-v3-0-10m",
+      "b": "rema/rema-mosaics-v2-0-32m",
+      "ratio": 0.766
+    },
+    {
+      "a": "rema/rema-strips-s2s042-2m",
+      "b": "earthdem/earthdem-strips-s2s041-2m",
+      "ratio": 0.763
     }
   ],
   "registry": {
@@ -2645,14 +2664,14 @@
     "path": "/home/ubuntu/pgc-dems",
     "exists": true,
     "is_git": true,
-    "head": "a0fd9fffe192dbae2cb4a4f103b1d9b980c16f61",
-    "last_commit_date": "2026-12-25T03:03:29+00:00",
-    "commit_count": 15,
+    "head": "018e489c0f036e419f72dd57e0bb2500834d278b",
+    "last_commit_date": "2026-12-25T03:08:08+00:00",
+    "commit_count": 17,
     "remotes": [
       "https://github.com/portolan-mirrors/pgc-dems.git"
     ],
     "vcs_link_matches_remote": true,
-    "tracked_file_count": 267,
+    "tracked_file_count": 268,
     "tracked_data_files": [],
     "tracked_data_file_count": 0,
     "top_level": [
@@ -3377,8 +3396,8 @@
         "fetched": true,
         "status": 200,
         "saved": "docs/root/AGENTS.md",
-        "sha256": "f1bed25e03b5e97551d6d4b9c6f7a11e739fbc161e420b646e5dc95e15c31f17",
-        "words": 608,
+        "sha256": "5a835ddd2cbaf9ad2f1fc4d0a987c8ad5e70a165048180ceb3832e2655946d2b",
+        "words": 635,
         "headings": [
           "# AGENTS.md: PGC open DEMs (ArcticDEM, REMA, EarthDEM)",
           "## What this catalog holds",
@@ -3525,28 +3544,40 @@
             "line": 79,
             "value": "2",
             "unit": "m",
-            "text": "[ArcticDEM v3.0 2 m](arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md) guide compares v3.0 with"
+            "text": "(the [ArcticDEM v3.0 2 m](arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md) guide compares v3.0"
           },
           {
-            "line": 86,
+            "line": 80,
+            "value": "100",
+            "unit": "by",
+            "text": "with v4.1 that way), and `pgc:supertile` names the same 100 by 100 km cell at every mosaic"
+          },
+          {
+            "line": 80,
+            "value": "100",
+            "unit": "km",
+            "text": "with v4.1 that way), and `pgc:supertile` names the same 100 by 100 km cell at every mosaic"
+          },
+          {
+            "line": 88,
             "value": "3413",
             "unit": "",
             "text": "- The COGs are in polar stereographic CRSs (ArcticDEM EPSG:3413, REMA EPSG:3031), and EarthDEM in"
           },
           {
-            "line": 86,
+            "line": 88,
             "value": "3031",
             "unit": "",
             "text": "- The COGs are in polar stereographic CRSs (ArcticDEM EPSG:3413, REMA EPSG:3031), and EarthDEM in"
           },
           {
-            "line": 88,
+            "line": 90,
             "value": "180",
             "unit": "degrees",
             "text": "- A footprint that crosses the antimeridian is a MultiPolygon split at 180 degrees, and its `bbox`"
           },
           {
-            "line": 89,
+            "line": 91,
             "value": "180",
             "unit": "",
             "text": "spans -180 to 180: a bbox filter alone selects it everywhere along its latitude band."
@@ -3651,6 +3682,11 @@
             "text": "ArcticDEM v3.0 2 m",
             "href": "arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md",
             "target": "/scratch/tmp/claude-1000/s/688906003831/scratchpad/gradetree/arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md"
+          },
+          {
+            "text": "ArcticDEM s2s042",
+            "href": "arcticdem/arcticdem-strips-s2s042-2m/AGENTS.md",
+            "target": "/scratch/tmp/claude-1000/s/688906003831/scratchpad/gradetree/arcticdem/arcticdem-strips-s2s042-2m/AGENTS.md"
           }
         ],
         "claim_check_count": 1
@@ -15354,12 +15390,13 @@
         "fetched": true,
         "status": 200,
         "saved": "docs/rema__rema-mosaics-v2-0-32m/README.md",
-        "sha256": "5a4bf2c7410e8bcd2275ac08cf30e71de0fa2b0d2a415185040c01df3ce53e29",
-        "words": 527,
+        "sha256": "54e9f524cc0697684087485cb62121ebb400f1d07066ea9fad19f5e4e9eab3bb",
+        "words": 562,
         "headings": [
           "# REMA DEM mosaic v2.0, 32m",
           "## What the data is",
           "## Quickstart",
+          "### Read an elevation with rasterio",
           "## Checksums",
           "## Visuals",
           "## Schema",
@@ -15433,97 +15470,97 @@
             "text": "The whole continent at 32 m: tiles, DEM bytes and the date span of the strips:"
           },
           {
-            "line": 45,
+            "line": 66,
             "value": "10,661",
             "unit": "files",
             "text": "Of the 10,661 files this collection links (120 GB), 7,780 carry"
           },
           {
-            "line": 45,
+            "line": 66,
             "value": "120",
             "unit": "GB",
             "text": "Of the 10,661 files this collection links (120 GB), 7,780 carry"
           },
           {
-            "line": 45,
+            "line": 66,
             "value": "7,780",
             "unit": "carry",
             "text": "Of the 10,661 files this collection links (120 GB), 7,780 carry"
           },
           {
-            "line": 46,
+            "line": 67,
             "value": "8",
             "unit": "GB",
             "text": "an MD5 `file:checksum` (8 GB); the rest are multipart objects with only"
           },
           {
-            "line": 58,
+            "line": 79,
             "value": "31",
             "unit": "columns",
             "text": "with 31 columns. Their names, types and descriptions are in `table:columns`"
           },
           {
-            "line": 60,
+            "line": 81,
             "value": "1,523",
             "unit": "rows",
             "text": "once for all mosaics. Every column has a value in all 1,523 rows."
           },
           {
-            "line": 66,
+            "line": 87,
             "value": "1,523",
             "unit": "",
             "text": "| all tiles | 1,523 | 2007-11-27 | 2021-10-26 | [tiles.parquet](https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-32m/index/tiles.parquet) (3.3 MB) |"
           },
           {
-            "line": 66,
+            "line": 87,
             "value": "3.3",
             "unit": "MB",
             "text": "| all tiles | 1,523 | 2007-11-27 | 2021-10-26 | [tiles.parquet](https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-32m/index/tiles.parquet) (3.3 MB) |"
           },
           {
-            "line": 70,
+            "line": 91,
             "value": "1,523",
             "unit": "rows",
             "text": "- None measured: every asset href in the 1,523 rows is an object in PGC's bucket, and every row has its projection fields."
           },
           {
-            "line": 77,
+            "line": 98,
             "value": "1,523",
             "unit": "items",
             "text": "collection (1,523 items; the newest `published` date is 2022-10-19), by the"
           },
           {
-            "line": 83,
+            "line": 104,
             "value": "1043681",
             "unit": "",
             "text": "CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: \"DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.\""
           },
           {
-            "line": 83,
+            "line": 104,
             "value": "1542736",
             "unit": "",
             "text": "CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: \"DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.\""
           },
           {
-            "line": 83,
+            "line": 104,
             "value": "1543501",
             "unit": "",
             "text": "CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: \"DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.\""
           },
           {
-            "line": 83,
+            "line": 104,
             "value": "1559691",
             "unit": "",
             "text": "CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: \"DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.\""
           },
           {
-            "line": 83,
+            "line": 104,
             "value": "1810976",
             "unit": "",
             "text": "CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: \"DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.\""
           },
           {
-            "line": 83,
+            "line": 104,
             "value": "2129685",
             "unit": "",
             "text": "CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: \"DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.\""
@@ -15541,6 +15578,12 @@
             "line": 32,
             "lines": 5,
             "followed_by": "Open any linked COG with GDAL, rasterio or another COG reader. PGC's bucket allows anonymous"
+          },
+          {
+            "lang": "python",
+            "line": 48,
+            "lines": 11,
+            "followed_by": "Run on 2026-12-25, it printed `https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif` and `4497.8594`: metres above the WGS84 ellipsoid."
           }
         ],
         "links": [
@@ -17465,13 +17508,13 @@
   "summary": {
     "catalogs": 19,
     "collections": 14,
-    "code_blocks_run": 40,
+    "code_blocks_run": 41,
     "code_blocks_failed": 0,
     "code_blocks_environment_errors": 0,
     "claim_checks_failed": 0,
     "links_broken": 1,
     "links_unverified": 0,
     "thumbnails_likely_blank": [],
-    "seconds": 120.5
+    "seconds": 124.5
   }
 }

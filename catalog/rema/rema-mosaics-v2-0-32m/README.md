@@ -40,6 +40,27 @@ WHERE ST_Intersects(geometry, ST_Point(-85.62, -78.52));
 Open any linked COG with GDAL, rasterio or another COG reader. PGC's bucket allows anonymous
 reads, range requests and cross-origin requests from any origin.
 
+### Read an elevation with rasterio
+
+Find the tile that covers a point in the index, then sample its DEM COG in place:
+
+<!-- no-test -->
+```python
+import duckdb, rasterio
+from rasterio.warp import transform
+
+lon, lat = -85.62, -78.52
+href = duckdb.sql(f"""
+  INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
+  SELECT assets.dem.href FROM read_parquet('https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-32m/index/tiles.parquet')
+  WHERE ST_Intersects(geometry, ST_Point({lon}, {lat}))""").fetchall()[0][0]
+with rasterio.open(href) as src:
+    xs, ys = transform("EPSG:4326", src.crs, [lon], [lat])
+    print(href, next(src.sample([(xs[0], ys[0])]))[0])
+```
+
+Run on 2026-12-25, it printed `https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif` and `4497.8594`: metres above the WGS84 ellipsoid.
+
 ## Checksums
 
 Of the 10,661 files this collection links (120 GB), 7,780 carry

@@ -2732,6 +2732,10 @@
    "synced": "2026-12-25T03:00:00Z"
   }
  },
- "rasterio_check": {},
+ "rasterio_check": {
+  "date": "2026-12-25",
+  "href": "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m/31_18/31_18_32m_v2.0_dem.tif",
+  "value": 4497.8594
+ },
  "synced": "2026-12-25T03:00:00Z"
 }

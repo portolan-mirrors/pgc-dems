@@ -107,7 +107,6 @@ def measure(c: dict, data: Path, work: Path) -> dict:
         "end": max(p["end"] for p in allp),
         "newest_published": summary["newest_published"][:10],
         "assets": summary["assets"],
-        "relative_hrefs_resolved": summary.get("relative_hrefs_resolved", 0),
         "index_bytes": sum(p["file_size"] for p in allp),
         "overview": file_info(base / "overview.tif"),
         "missing_assets": missing_assets(con, base),

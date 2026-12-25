@@ -152,6 +152,8 @@ with tempfile.TemporaryDirectory() as td:
                 raise RuntimeError("upload failed")
 
         sync.run = fake_run
+        real_verify = sync.verify_published_catalog
+        sync.verify_published_catalog = lambda snap: None
         try:
             sync.publish_pending()
             ok = True
@@ -159,6 +161,7 @@ with tempfile.TemporaryDirectory() as td:
             ok = False
         finally:
             sync.run = real_run
+            sync.verify_published_catalog = real_verify
         names = [c[0] + ":" + Path(c[1]).name for c in calls]
         if fail_at:
             check(not ok and sync.PENDING.exists() and names == ["upload_data.py:data", "publish.py:--confirm"],

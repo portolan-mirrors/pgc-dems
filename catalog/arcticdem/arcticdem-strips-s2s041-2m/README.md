@@ -175,7 +175,6 @@ SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-
 
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m.json) for this
 collection (606,436 items; the newest `published` date is 2025-04-14).
-5,880 asset hrefs PGC wrote relative to the item JSON were made absolute.
 The method, and the two repairs made to PGC's items, are in the
 [project README](../README.md#provenance).
 

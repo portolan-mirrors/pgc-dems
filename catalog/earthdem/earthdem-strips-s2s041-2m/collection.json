@@ -118,7 +118,7 @@
     {
       "name": "assets",
       "type": "struct",
-      "description": "The segment's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`: `dem` (elevation COG, float32, nodata -9999), `mask` (bitmask COG), `matchtag` (match-point COG), `hillshade` and `hillshade_masked` (10 m hillshade COGs), `metadata` (`*_mdf.txt`) and `readme`."
+      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`. In this collection: `dem` (32-bit floating point elevation raster. The primary file), `mask` (3-bit raster of data quality masks: edge, water and cloud), `matchtag` (1 where a pixel came from a stereo match, 0 where interpolated), `hillshade` (8-bit hillshade at 10 m), `hillshade_masked` (The hillshade with the bitmask applied), `metadata` (Metadata text file), `readme` (File contents and data disclaimer)."
     },
     {
       "name": "bbox",

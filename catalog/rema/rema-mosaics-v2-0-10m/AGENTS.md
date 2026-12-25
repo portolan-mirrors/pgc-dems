@@ -16,15 +16,17 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-A regional read: the tiles in a box of 10 by 4 degrees around the point and the bytes of
-their DEMs, filtered on the `bbox` covering column first:
+A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around the point,
+and the bytes of their DEMs. The `bbox` covering column prefilters; `ST_Intersects` keeps only
+real overlaps (a polar or antimeridian tile's bbox can overlap a box its footprint misses):
 
 ```sql
-INSTALL httpfs; LOAD httpfs;
+INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
 SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-10m/index/tiles.parquet')
-WHERE bbox.xmin <= -80.62 AND bbox.xmax >= -90.62 AND bbox.ymin <= -76.52 AND bbox.ymax >= -80.52;
+WHERE bbox.xmin <= -80.62 AND bbox.xmax >= -90.62 AND bbox.ymin <= -76.52 AND bbox.ymax >= -80.52
+  AND ST_Intersects(geometry, ST_MakeEnvelope(-90.62, -80.52, -80.62, -76.52));
 ```
 
 The tiles that cover a point, with the URL of each DEM COG:

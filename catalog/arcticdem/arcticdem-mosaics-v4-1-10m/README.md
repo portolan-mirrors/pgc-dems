@@ -11,7 +11,7 @@ An index of the 2,485 tiles of the ArcticDEM DEM mosaic v4.1 at 10m, one row per
 
 Each row is one mosaic tile in NSIDC Sea Ice Polar Stereographic North (EPSG:3413): the DEM in metres above the WGS84
 ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
-`<tile>_<subtile>_<resolution>_<version>`. The tiles of this collection link these files from
+`<supertile>_<resolution>_<version>`. The tiles of this collection link these files from
 `assets` (descriptions from PGC's guide): `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `datamask` (1 where heights come purely from SETSM), `metadata` (`*_meta.txt` text file). Tiles are
 100 by 100 km.
 
@@ -19,15 +19,17 @@ Mosaic v4.1 was released in July 2023 (median-style method). The 10m tiles are a
 
 ## Quickstart
 
-A regional read: the tiles in a box of 10 by 4 degrees around the point and the bytes of
-their DEMs, filtered on the `bbox` covering column first:
+A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around the point,
+and the bytes of their DEMs. The `bbox` covering column prefilters; `ST_Intersects` keeps only
+real overlaps (a polar or antimeridian tile's bbox can overlap a box its footprint misses):
 
 ```sql
-INSTALL httpfs; LOAD httpfs;
+INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
 SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v4-1-10m/index/tiles.parquet')
-WHERE bbox.xmin <= -33.46 AND bbox.xmax >= -43.46 AND bbox.ymin <= 74.58 AND bbox.ymax >= 70.58;
+WHERE bbox.xmin <= -33.46 AND bbox.xmax >= -43.46 AND bbox.ymin <= 74.58 AND bbox.ymax >= 70.58
+  AND ST_Intersects(geometry, ST_MakeEnvelope(-43.46, 70.58, -33.46, 74.58));
 ```
 
 The tiles that cover a point, with the URL of each DEM COG:

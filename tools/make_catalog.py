@@ -25,7 +25,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pgc import (ABOUT, ACK_POLICY, ACK_SERVICES, BUCKET_URL, BY_ID, CITED_VERSION, COLLECTIONS,  # noqa: E402
                  CONTACT, LICENSE_URL, PRODUCTS_GUIDE, PROJECTS, PUBLIC, REMA_PAPER, REPO,
                  S3_BASE, SLUG, STAC_API, STAC_ROOT, citation, index_file)
-from columns import describe_columns  # noqa: E402
+from columns import describe_columns as _describe_columns  # noqa: E402
+
+
+def describe_columns(c: dict, schema: list) -> list[dict]:
+    """tools/columns.py's descriptions, with `assets` listing the measured
+    asset keys of this collection."""
+    out = _describe_columns(c, schema)
+    keys = STATS["collections"][c["id"]]["asset_keys"]
+    names = STRIP_ASSETS if c["kind"] == "strips" else MOSAIC_ASSETS
+    for col in out:
+        if col["name"] == "assets":
+            col["description"] = (
+                "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` "
+                "href, `file:size` and, for single-part objects, `file:checksum`. In this "
+                "collection: " + ", ".join(
+                    f"`{k}` ({names[k][1] if c['kind'] == 'strips' else names[k]})"
+                    for k in names if k in keys) + ".")
+    return out
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "catalog"
@@ -554,7 +571,8 @@ what all {proj['title']} collections share; each collection README adds what is 
 
 ## Checksums
 
-Each asset in the indexes carries `file:size`, from a listing of PGC's bucket. Where S3 holds the
+Each asset whose file is in PGC's bucket carries `file:size`, from a listing of the bucket (a
+collection README lists any asset href that names no object). Where S3 holds the
 object as a single part, its ETag is the MD5 of the bytes, so the asset also carries that MD5 as
 `file:checksum` (multihash prefix `d50110`). Multipart objects have no digest from S3, and PGC's
 STAC carries none, so they have only `file:size`: hashing them would mean reading every multipart
@@ -822,15 +840,21 @@ def schema_table(c: dict, st: dict) -> str:
 
 
 def column_reference(kind: str, colls: list[dict]) -> str:
-    """The full column descriptions for one kind, once per project."""
-    seen: dict[str, tuple] = {}
+    """The column descriptions for one kind, once per project. Types are per
+    collection (its README's schema table), as some differ between releases."""
+    seen: dict[str, str] = {}
     for c in colls:
         for col in describe_columns(c, SCHEMAS[c["id"]]):
-            seen.setdefault(col["name"], (col["type"], col["description"]))
-    rows = ["| Column | Type | Description |", "|---|---|---|"]
-    rows += [f"| `{k}` | `{t}` | {d} |" for k, (t, d) in seen.items()]
+            if col["name"] != "assets":
+                seen.setdefault(col["name"], col["description"])
+    rows = ["| Column | Description |", "|---|---|",
+            "| `assets` | The item's files, each with `href`, `type`, `roles`, `title`, the alternate "
+            "`s3` href, `file:size` and, for single-part objects, `file:checksum`. Which asset keys "
+            "a row has depends on the release and resolution: each collection README lists its "
+            "own, with counts. |"]
+    rows += [f"| `{k}` | {d} |" for k, d in sorted(seen.items())]
     if kind == "strips":
-        rows.append("| `year` | `integer` | Hive partition key, from the path: the year of "
+        rows.append("| `year` | Hive partition key, from the path: the year of "
                     "`datetime`. DuckDB adds it with `hive_partitioning = true`. |")
     return "\n".join(rows)
 
@@ -943,15 +967,17 @@ FROM read_parquet('{g}') WHERE "pgc:supertile" = (SELECT st FROM s) ORDER BY id;
 ```"""
     if c["res"] == "10m":
         b = (lon - 5, lat - 2, lon + 5, lat + 2)
-        return f"""A regional read: the tiles in a box of 10 by 4 degrees around the point and the bytes of
-their DEMs, filtered on the `bbox` covering column first:
+        return f"""A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around the point,
+and the bytes of their DEMs. The `bbox` covering column prefilters; `ST_Intersects` keeps only
+real overlaps (a polar or antimeridian tile's bbox can overlap a box its footprint misses):
 
 ```sql
-INSTALL httpfs; LOAD httpfs;
+INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
 SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb
 FROM read_parquet('{g}')
-WHERE bbox.xmin <= {b[2]} AND bbox.xmax >= {b[0]} AND bbox.ymin <= {b[3]} AND bbox.ymax >= {b[1]};
+WHERE bbox.xmin <= {b[2]} AND bbox.xmax >= {b[0]} AND bbox.ymin <= {b[3]} AND bbox.ymax >= {b[1]}
+  AND ST_Intersects(geometry, ST_MakeEnvelope({b[0]}, {b[1]}, {b[2]}, {b[3]}));
 ```
 
 {point}"""
@@ -1119,7 +1145,7 @@ Strips are in {proj['crs_name']}. From s2s040 on, the strip DEM rasters are not 
                if strips else
                f"""Each row is one mosaic tile in {proj['crs_name']}: the DEM in metres above the WGS84
 ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
-`<tile>_<subtile>_<resolution>_<version>`. The tiles of this collection link these files from
+{'`<supertile>_<subtile>_<resolution>_<version>`' if c['res'] == '2m' else '`<supertile>_<resolution>_<version>`'}. The tiles of this collection link these files from
 `assets` (descriptions from PGC's guide): {mosaic_asset_list(st)}. Tiles are
 {'50 by 50 km subtiles' if c['res'] == '2m' else '100 by 100 km'}.""")
     style_lines = "\n".join(f"- **{t}**{' (default)' if i == 0 else ''}: {d}"
@@ -1180,7 +1206,7 @@ the [project README](../README.md#uses-and-limits). Specific to this collection:
 
 Built from every item JSON under PGC's [static STAC catalog]({c['upstream_json']}) for this
 collection ({n(st['rows'])} items; the newest `published` date is {st['newest_published']}).
-{provenance_specifics(st)}The method, and the two repairs made to PGC's items, are in the
+The method, and the two repairs made to PGC's items, are in the
 [project README](../README.md#provenance).
 
 ## How this catalog stays current
@@ -1286,14 +1312,6 @@ def own_limits(c: dict, st: dict) -> str:
         out.append(f"- None measured: every asset href in the {n(st['rows'])} rows is an object in "
                    "PGC's bucket, and every row has its projection fields.")
     return "\n".join(out)
-
-
-def provenance_specifics(st: dict) -> str:
-    bits = []
-    r = st.get("relative_hrefs_resolved", 0)
-    if r:
-        bits.append(f"{n(r)} asset hrefs PGC wrote relative to the item JSON were made absolute.")
-    return (" ".join(bits) + "\n") if bits else ""
 
 
 TIME_NOTE_STRIPS = ("- `datetime` equals `start_datetime`, the earlier image's acquisition (`end_datetime` is "

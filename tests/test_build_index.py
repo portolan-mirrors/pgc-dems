@@ -266,6 +266,16 @@ with tempfile.TemporaryDirectory() as td:
     write_listing(t / "fewer.parquet", base, json_items=base[1:])
     r = build(t / "items", t / "fewer.parquet", t / "P", t / "P.json", "--by-year")
     check(r.returncode != 0 and "differ from the listing" in r.stderr, "an unlisted item did not fail")
+    # Same count per cell, one item substituted: still refused.
+    write_listing(t / "swap.parquet", base,
+                  json_items=base[:-1] + [item("n70w039", 9, "2021-01-01T10:00:00Z")])
+    r = build(t / "items", t / "swap.parquet", t / "S", t / "S.json", "--by-year")
+    check(r.returncode != 0 and "differ from the listing" in r.stderr, "a substituted item did not fail")
+    # Symlinked input shards are refused.
+    (t / "linked").mkdir()
+    (t / "linked" / "n70w040.ndjson").symlink_to(t / "items" / "n70w040.ndjson")
+    r = build(t / "linked", t / "listing.parquet", t / "T", t / "T.json", "--by-year")
+    check(r.returncode != 0 and "symlinked" in r.stderr, "a symlinked input shard was accepted")
     r = build(t / "items", t / "listing.parquet", t / "Q", t / "items" / "s.json", "--by-year")
     check(r.returncode != 0 and "inside, the input" in r.stderr, "a SUMMARY inside the input was accepted")
 

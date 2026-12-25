@@ -42,3 +42,7 @@ __pycache__/
 /.sync-pending.json
 /.sync-inprogress.json
 /.sync.lock
+# Grader runs: keep facts.json and the reports, not the copies of docs and images
+/grades/*/docs/
+/grades/*/thumbnails/
+/grades/*/icon.*

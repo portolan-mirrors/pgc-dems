@@ -493,9 +493,9 @@ def publish_pending() -> int:
         run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["data"])
     same_catalog("before the metadata upload")
     run(PY, TOOLS / "publish.py", "--confirm")
-    # Changed during the metadata upload: what went up may be a mix, so the
-    # checkpoint must not move. A retry republishes the snapshot.
-    same_catalog("after the metadata upload")
+    # The checkpoint moves only once the published catalog is the snapshot,
+    # byte for byte. A retry republishes it.
+    verify_published_catalog(Path(g["catalog"]))
     run(PY, TOOLS / "upload_data.py", "--confirm", "--force", "--data-dir", g["checkpoint"])
     PENDING.unlink()
     shutil.rmtree(stage_root, ignore_errors=True)
@@ -504,16 +504,56 @@ def publish_pending() -> int:
 
 
 def restore_catalog() -> int:
-    """Make catalog/ exactly the pending generation's snapshot."""
+    """Make catalog/ exactly the pending generation's snapshot.
+
+    The snapshot is checked against the marker's manifest first. The
+    current catalog/ is moved aside, not deleted, and put back if the
+    swap fails.
+    """
     if not PENDING.exists():
         raise SystemExit("nothing pending: no snapshot to restore")
-    snap = Path(json.loads(PENDING.read_text())["catalog"])
-    if not snap.is_dir():
-        raise SystemExit(f"{snap}: the snapshot is gone")
-    shutil.rmtree(ROOT / "catalog")
-    shutil.copytree(snap, ROOT / "catalog")
-    print(f"catalog/ restored from {snap}")
+    g = json.loads(PENDING.read_text())
+    snap = Path(g["catalog"])
+    want = {k.removeprefix("catalog/"): v for k, v in g["files"].items() if k.startswith("catalog/")}
+    if not snap.is_dir() or manifest(snap) != want:
+        raise SystemExit(f"{snap} no longer matches the generation's manifest: rebuild it instead")
+    live = ROOT / "catalog"
+    fresh = Path(tempfile.mkdtemp(prefix=".catalog-restore-", dir=ROOT))
+    fresh.rmdir()
+    shutil.copytree(snap, fresh)
+    aside = None
+    if live.exists():
+        aside = Path(tempfile.mkdtemp(prefix=".catalog-before-restore-", dir=ROOT))
+        aside.rmdir()
+        live.rename(aside)
+    try:
+        fresh.rename(live)
+    except OSError:
+        if aside is not None:
+            aside.rename(live)
+        raise
+    print(f"catalog/ restored from {snap}" + (f"; the previous tree is in {aside}" if aside else ""))
     return 0
+
+
+def verify_published_catalog(snap: Path) -> None:
+    """Every file of the snapshot, read back over HTTPS, has the snapshot's
+    bytes: the proof of what the metadata upload sent."""
+    import urllib.error
+    want = manifest(snap)
+    bad = []
+    for rel, digest in sorted(want.items()):
+        req = urllib.request.Request(f"{PUBLIC}/{rel}", headers={"Cache-Control": "no-cache"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                got = hashlib.sha256(r.read()).hexdigest()
+        except urllib.error.URLError as exc:
+            got = f"unreadable ({exc})"
+        if got != digest:
+            bad.append(rel)
+    if bad:
+        raise SystemExit(f"{len(bad)} published catalog files differ from the snapshot, e.g. "
+                         f"{bad[:3]}: the checkpoint stays; publish again")
 
 
 def manifest(root: Path) -> dict[str, str]:

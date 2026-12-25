@@ -113,7 +113,7 @@
     {
       "name": "assets",
       "type": "struct",
-      "description": "The tile's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`: `dem` (elevation COG, float32, nodata -9999), `hillshade` or `browse` (10 m hillshade), `metadata` (`*_meta.txt`), and from v4.1 and REMA v2.0 also `mad`, `count`, `mindate`, `maxdate` and (ArcticDEM v4.1) `datamask`."
+      "description": "The item's files, each with `href`, `type`, `roles`, `title`, the alternate `s3` href, `file:size` and, for single-part objects, `file:checksum`. In this collection: `dem` (32-bit elevation), `hillshade` (10 m hillshade), `mad` (median absolute deviation of the contributing DEMs), `count` (number of contributing DEMs), `mindate` (earliest contributing date, in days since 2000-01-01), `maxdate` (latest contributing date, in days since 2000-01-01), `metadata` (`*_meta.txt` text file)."
     },
     {
       "name": "bbox",

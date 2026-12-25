@@ -28,7 +28,9 @@ bucket (`s3://pgc-opendata-dems`, us-west-2, anonymous, CORS open). In DuckDB, `
 - `proj:*` columns describe the DEM grid in the COG's CRS.
 - Heights are metres above the WGS84 ellipsoid, not sea level.
 - Do not walk PGC's static STAC or list the bucket to find files: an index holds every item of its
-  collection as of the collection's `updated` time.
+  collection as of the last daily sync, which rebuilds any cell PGC changes. A strip year item's
+  `updated` is when its partition last changed; a collection's `updated` can be later, when only
+  another hosted file such as the overview changed.
 
 ### Strips
 

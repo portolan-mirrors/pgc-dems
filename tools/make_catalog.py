@@ -816,10 +816,12 @@ SET s3_region = 'us-west-2';
 SELECT count(*) FROM m HAVING count(*) FILTER (WHERE pair IN (SELECT pair FROM s)) * 2 <= count(*)
 -->
 
-Mosaic versions of one project and resolution share a tile grid, so `pgc:tile` joins them (the
-[ArcticDEM v3.0 2 m](arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md) guide compares v3.0 with
-v4.1 that way). No other column joins collections. Rows of different releases or resolutions are
-different products, not duplicates.
+Mosaic versions of one project and resolution share a tile grid, so `pgc:tile` joins their tiles
+(the [ArcticDEM v3.0 2 m](arcticdem/arcticdem-mosaics-v3-0-2m/AGENTS.md) guide compares v3.0
+with v4.1 that way), and `pgc:supertile` names the same 100 by 100 km cell at every mosaic
+resolution of a project. Aggregates compare across collections too, for example strip counts by
+`year` in the [ArcticDEM s2s042](arcticdem/arcticdem-strips-s2s042-2m/AGENTS.md) guide. Rows of
+different releases or resolutions are different products, not duplicates.
 
 ## Quirks that produce silently wrong answers
 

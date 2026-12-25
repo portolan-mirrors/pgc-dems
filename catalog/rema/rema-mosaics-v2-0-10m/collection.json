@@ -104,7 +104,7 @@
       ]
     }
   },
-  "updated": "2026-12-25T04:00:00Z",
+  "updated": "2026-12-25T09:43:05Z",
   "pgc:source_published": "2022-10-19",
   "gsd": 10,
   "table:row_count": 1523,
@@ -286,8 +286,8 @@
       ],
       "title": "Overview of the collection",
       "description": "The default style over the coast of East Antarctica, one part of the collection, over a basemap.",
-      "file:size": 278821,
-      "file:checksum": "1220a982d8324b5996cce36cc77abf61bbf28602703c34cc61571ef224fca4df455a"
+      "file:size": 271309,
+      "file:checksum": "12203a36969318ae7a999ea0c6c962c0c81ddae4b2bc844c9b63a7955e10fe0be00d"
     },
     "overview": {
       "href": "./overview.tif",
@@ -300,8 +300,8 @@
       "description": "Hillshade of the mosaic version, tinted by elevation, in Web Mercator at zoom 6 (2,446 m pixels), as an 8-bit RGBA COG. Built from the internal overview levels of PGC's v2.0 32 m tiles; the same image serves the 2, 10 and 32 m collections of this version. Web Mercator stops at 85.05 degrees, so the area poleward of it is not shown.",
       "start_datetime": "2007-11-27T00:00:00Z",
       "end_datetime": "2021-10-26T00:00:00Z",
-      "file:size": 33141747,
-      "file:checksum": "1220dcc8254823e25f32178b3f136c355da1ea483e1c3b1cd0e1dfcfe1894803cce6"
+      "file:size": 31934274,
+      "file:checksum": "1220d9909f122b9641979a124b227404499debb17be426b9b0aa591035882aba9779"
     },
     "style-shaded-relief": {
       "href": "./styles/shaded-relief.json",
@@ -311,9 +311,9 @@
         "default"
       ],
       "title": "Shaded relief tinted by elevation",
-      "description": "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above the WGS84 ellipsoid from dark blue at sea level through slate, tan and brown to near-white on the highest ground (no green, so ice is not read as vegetation; stops spaced evenly in log height between the 2nd and 99.5th percentiles of the land heights, so lowlands, hills and ice domes all vary). Needs maplibre-cog-protocol for cog:// sources.",
-      "file:size": 958,
-      "file:checksum": "122000045f0b147982d1fc738cbc7aea2d59662d7d9ad5ea60fe4f7a46cbab7af268"
+      "description": "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above sea level (the DEM's ellipsoid heights minus the EGM96 geoid, for the tint only) from dark blue at sea level through slate, tan and brown to near-white on the highest ground (no green, so ice is not read as vegetation; stops spaced evenly in log height between the 2nd and 99.5th percentiles of the heights above sea level, so lowlands, hills and ice domes all vary). Needs maplibre-cog-protocol for cog:// sources.",
+      "file:size": 1030,
+      "file:checksum": "12205308352f76da68ba5e34bf4b607b5e491116e9ab3cb582083d52ff1b574e3202"
     }
   },
   "links": [

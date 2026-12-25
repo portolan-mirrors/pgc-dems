@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a mosaic version's overview COG: shaded relief tinted by elevation.
 
-Usage: make_overview.py VRT_URL OUT.tif WORK_DIR [--res 640]
+Usage: make_overview.py VRT_URL OUT.tif WORK_DIR [--res 640] [--geoid URL]
 
 WORK_DIR keeps the downsampled DEM (dem.tif), the slow step, so a rerun with
 another ramp reuses it. Delete it to read the VRT again.
@@ -14,9 +14,13 @@ touches full-resolution pixels.
 
 Steps, all with GDAL:
 1. Downsample the DEM to RES metres in its polar stereographic CRS.
-2. Hillshade it (multidirectional), and colour it with a hypsometric ramp
-   (no green) whose five stops are spaced evenly in log height between the 2nd and
-   99.5th percentiles of the land heights (dark blue at and below sea level).
+2. Hillshade it (multidirectional). For the tint only, subtract the EGM96
+   geoid (PROJ's us_nga_egm96_15.tif, warped to the DEM grid), so heights are
+   above sea level rather than the WGS84 ellipsoid: around Svalbard, Iceland
+   and Greenland the sea sits 20 to 60 m above the ellipsoid. Colour those
+   heights with a hypsometric ramp (no green) whose five stops are spaced
+   evenly in log height between the 2nd and 99.5th percentiles of the pixels
+   above sea level (dark blue at and below sea level).
 3. Multiply the two, add an alpha band from the DEM's nodata.
 4. Warp to Web Mercator at zoom 6 (2445.98 m), clipped to +-85.0511 deg, and
    write an 8-bit RGBA COG with internal overviews (DEFLATE, lossless) and
@@ -32,6 +36,8 @@ from osgeo import gdal
 
 gdal.UseExceptions()
 ZOOM6 = 2445.984905125
+# EGM96 on a 15' grid from the PROJ data CDN, ample for a 640 m tint.
+GEOID = "https://cdn.proj.org/us_nga_egm96_15.tif"
 
 
 def run(*cmd):
@@ -53,8 +59,8 @@ LOW_Q, HIGH_Q = 0.02, 0.995
 
 def height_stops(z: np.ndarray) -> list[float]:
     """Heights for the five colour stops above sea level (metres above the
-    WGS84 ellipsoid, as the DEM stores them): geometric from the 2nd to the
-    99.5th percentile of the valid pixels above 0, kept strictly increasing."""
+    geoid): geometric from the 2nd to the 99.5th percentile of the valid
+    pixels above 0, kept strictly increasing."""
     land = z[z > 0]
     if not land.size:
         return [1.0, 2.0, 3.0, 4.0, 5.0]
@@ -79,6 +85,7 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("work", type=Path)
     ap.add_argument("--res", type=float, default=640.0)
+    ap.add_argument("--geoid", default=GEOID, help="geoid undulation grid (metres)")
     a = ap.parse_args()
     for k, v in {"AWS_NO_SIGN_REQUEST": "YES", "AWS_REGION": "us-west-2",
                  "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_HTTP_MAX_RETRY": "8",
@@ -101,12 +108,18 @@ def main():
     d = gdal.Open(str(dem))
     z = d.GetRasterBand(1).ReadAsArray()
     valid = z != -9999
-    heights = height_stops(z[valid])
+    ortho = t / "ortho.tif"
+    sea_level(d, z, valid, a.geoid, t, ortho)
     del z
+    od = gdal.Open(str(ortho))
+    h = od.GetRasterBand(1).ReadAsArray()
+    od = None
+    heights = height_stops(h[valid])
+    del h
     (t / "ramp.txt").write_text(ramp(heights))
-    print("ramp stops (m):", heights)
+    print("ramp stops (m above the geoid):", heights)
     tint = t / "tint.tif"
-    run("gdaldem", "color-relief", "-q", str(dem), str(t / "ramp.txt"), str(tint))
+    run("gdaldem", "color-relief", "-q", str(ortho), str(t / "ramp.txt"), str(tint))
     sds = gdal.Open(str(shade))
     s = sds.GetRasterBand(1).ReadAsArray().astype(np.float32)
     sds = None
@@ -142,6 +155,30 @@ def main():
         "-co", "STATISTICS=YES",
         *crop_window(merc), str(merc), str(a.out))
     print(a.out, a.out.stat().st_size)
+
+
+def sea_level(d, z: np.ndarray, valid: np.ndarray, geoid: str, t: Path, out: Path):
+    """Write OUT, the DEM minus the geoid undulation on the DEM's grid."""
+    src = "/vsicurl/" + geoid if geoid.startswith("http") else geoid
+    n_tif = t / "geoid.tif"
+    gt = d.GetGeoTransform()
+    w, n = gt[0], gt[3]
+    e, s = w + gt[1] * d.RasterXSize, n + gt[5] * d.RasterYSize
+    run("gdalwarp", "-q", "-overwrite", "-t_srs", d.GetProjection(), "-te", str(w), str(s),
+        str(e), str(n), "-ts", str(d.RasterXSize), str(d.RasterYSize), "-r", "bilinear",
+        "-ot", "Float32", src, str(n_tif))
+    nd = gdal.Open(str(n_tif))
+    und = nd.GetRasterBand(1).ReadAsArray()
+    nd = None
+    h = np.where(valid, z - und, -9999).astype(np.float32)
+    drv = gdal.GetDriverByName("GTiff")
+    o = drv.Create(str(out), d.RasterXSize, d.RasterYSize, 1, gdal.GDT_Float32,
+                   ["COMPRESS=DEFLATE", "TILED=YES", "BIGTIFF=IF_SAFER"])
+    o.SetGeoTransform(gt)
+    o.SetProjection(d.GetProjection())
+    o.GetRasterBand(1).SetNoDataValue(-9999)
+    o.GetRasterBand(1).WriteArray(h)
+    o = None
 
 
 def crop_window(path):

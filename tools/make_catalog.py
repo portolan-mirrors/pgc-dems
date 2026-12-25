@@ -232,9 +232,10 @@ def mosaic_styles(c: dict) -> dict:
         "sources": {"relief": src},
         "layers": [{"id": "relief", "type": "raster", "source": "relief"}],
     }, "The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height "
-       "above the WGS84 ellipsoid from dark blue at sea level through slate, tan and brown to "
+       "above sea level (the DEM's ellipsoid heights minus the EGM96 geoid, for the tint only) "
+       "from dark blue at sea level through slate, tan and brown to "
        "near-white on the highest ground (no green, so ice is not read as vegetation; stops spaced evenly in log height between the 2nd and "
-       "99.5th percentiles of the land heights, so lowlands, hills and ice domes all vary). Needs maplibre-cog-protocol for cog:// sources.")}
+       "99.5th percentiles of the heights above sea level, so lowlands, hills and ice domes all vary). Needs maplibre-cog-protocol for cog:// sources.")}
 
 
 # ---------------------------------------------------------------- items

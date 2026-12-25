@@ -44,11 +44,19 @@ def run(*cmd):
     subprocess.run(cmd, check=True)
 
 
-# A hypsometric ramp with no green, so ice is not read as vegetation: dark
-# blue at sea level, slate, tan, brown, then near-white on the highest
-# ground (the ice domes). cividis, used before, varies in lightness only, so
-# under the hillshade its upper half read as one flat yellow.
-RAMP = [(0, 34, 78), (96, 118, 130), (190, 172, 128), (139, 101, 70), (246, 246, 242)]
+# A hypsometric ramp with no green, so ice is not read as vegetation. Dark
+# blue is the sea only (up to SEA_TOP above the geoid); land starts at a
+# grey khaki, then tan, brown and near-white on the highest ground (the ice
+# domes). The land ramp used to start at the sea's dark blue and then
+# slate, so coastal lowland such as the Yukon-Kuskokwim delta read as water.
+# cividis, used before that, varies in lightness only, so under the
+# hillshade its upper half read as one flat yellow.
+SEA = (0, 34, 78)
+# The open sea in the mosaics sits within about half a metre of the geoid
+# (east of Svalbard and in the Barents Sea, 5th to 75th percentile -0.4 to
+# +0.3 m), so the sea colour runs up to 0.5 m.
+SEA_TOP = 0.5
+RAMP = [(132, 126, 104), (190, 172, 128), (164, 128, 86), (120, 88, 62), (246, 246, 242)]
 # A linear 0 to zmax ramp left all but the ice sheets dark blue (most land
 # in the Arctic is below 500 m), and percentile stops painted the ice sheets
 # one flat yellow. The stops are spaced evenly in log height from the land's
@@ -71,8 +79,10 @@ def height_stops(z: np.ndarray) -> list[float]:
 
 
 def ramp(heights: list[float]) -> str:
-    lines = [f"-100 {RAMP[0][0]} {RAMP[0][1]} {RAMP[0][2]}",
-             f"0 {RAMP[0][0]} {RAMP[0][1]} {RAMP[0][2]}"]
+    # The sea is one flat colour up to SEA_TOP. Land takes the first land
+    # colour from there, so no blue blends into the lowest land.
+    lines = [f"-100 {SEA[0]} {SEA[1]} {SEA[2]}", f"{SEA_TOP} {SEA[0]} {SEA[1]} {SEA[2]}",
+             f"{SEA_TOP + 0.01:.2f} {RAMP[0][0]} {RAMP[0][1]} {RAMP[0][2]}"]
     for h, rgb in zip(heights, RAMP):
         lines.append(f"{h} {rgb[0]} {rgb[1]} {rgb[2]}")
     lines.append("nv 0 0 0")

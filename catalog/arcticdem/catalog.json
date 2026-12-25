@@ -7,7 +7,7 @@
   "id": "pgc-dems-arcticdem",
   "title": "ArcticDEM",
   "description": "ArcticDEM: 2 m digital surface models of all land north of 60 degrees north, including Greenland, Alaska (2007 to May 2022) and Kamchatka, from the Polar Geospatial Center. Time-stamped strips, and mosaics at 2, 10 and 32 m. Read [AGENTS.md](AGENTS.md) first.",
-  "updated": "2026-12-25T09:43:05Z",
+  "updated": "2026-12-25T11:05:19Z",
   "links": [
     {
       "rel": "root",

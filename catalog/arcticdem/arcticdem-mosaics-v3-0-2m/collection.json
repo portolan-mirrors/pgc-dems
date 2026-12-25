@@ -96,7 +96,7 @@
       ]
     }
   },
-  "updated": "2026-12-25T03:00:00Z",
+  "updated": "2026-12-25T04:00:00Z",
   "pgc:source_published": "2018-09-09",
   "gsd": 2,
   "table:row_count": 9228,
@@ -292,8 +292,8 @@
       "description": "Hillshade of the mosaic version, tinted by elevation, in Web Mercator at zoom 6 (2,446 m pixels), as an 8-bit RGBA COG. Built from the internal overview levels of PGC's v3.0 32 m tiles; the same image serves the 2, 10 and 32 m collections of this version. Web Mercator stops at 85.05 degrees, so the area poleward of it is not shown.",
       "start_datetime": "2008-02-15T00:00:00Z",
       "end_datetime": "2017-09-10T00:00:00Z",
-      "file:size": 34965243,
-      "file:checksum": "1220005d03d7c870f98a5e1699ef40ca1060714147c0673b9e7f33abc84589159a01"
+      "file:size": 34966505,
+      "file:checksum": "1220b04aef0def4c43838ea470bf1bb8b04e2eac2596313a9be63e69776291df996c"
     },
     "style-shaded-relief": {
       "href": "./styles/shaded-relief.json",

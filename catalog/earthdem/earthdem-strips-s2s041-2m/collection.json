@@ -98,7 +98,7 @@
       ]
     }
   },
-  "updated": "2026-12-25T03:00:00Z",
+  "updated": "2026-12-25T04:00:00Z",
   "pgc:source_published": "2022-04-15",
   "gsd": 2,
   "partition:scheme": "hive",
@@ -378,8 +378,8 @@
       "description": "How many strip footprints cover each pixel, in Web Mercator at zoom 6 (2,446 m pixels), as an 8-bit RGBA COG. Colours step at 1, 2, 4, 8, 16, 32 and 64 strips; transparent where no strip falls.",
       "start_datetime": "2008-02-08T15:40:59Z",
       "end_datetime": "2021-11-04T19:47:58Z",
-      "file:size": 59470,
-      "file:checksum": "12201395b7de872c021ad6f46f68f758411558cab4721ea3d6a8f45ac47180a0c0d4"
+      "file:size": 60734,
+      "file:checksum": "12202a6e9d2ef719bd1252d07e62ef97ae8d7deefcdcd74c799f19ca653c0150a386"
     },
     "footprints": {
       "href": "./footprints.pmtiles",

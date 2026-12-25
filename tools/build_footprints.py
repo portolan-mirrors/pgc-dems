@@ -97,7 +97,8 @@ def main(index: Path, out: Path, work: Path) -> None:
     run("gdaldem", "color-relief", "-q", "-alpha", "-co", "COMPRESS=DEFLATE", "-co", "TILED=YES",
         str(cnt), str(work / "ramp.txt"), str(tmp))
     run("gdal_translate", "-q", "-of", "COG", "-co", "COMPRESS=DEFLATE", "-co", "PREDICTOR=2",
-        "-co", "OVERVIEW_RESAMPLING=NEAREST", str(tmp), str(out / "overview.tif"))
+        "-co", "OVERVIEW_RESAMPLING=NEAREST", "-co", "STATISTICS=YES", str(tmp),
+        str(out / "overview.tif"))
     for f in (tmp, cnt, fgb):
         f.unlink()
     (work / "footprints.json").write_text(json.dumps(stats, indent=1) + "\n")

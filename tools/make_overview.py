@@ -17,7 +17,8 @@ Steps, all with GDAL:
 2. Hillshade it (multidirectional), and colour it with a cividis-like ramp.
 3. Multiply the two, add an alpha band from the DEM's nodata.
 4. Warp to Web Mercator at zoom 6 (2445.98 m), clipped to +-85.0511 deg, and
-   write an 8-bit RGBA COG with internal overviews (DEFLATE, lossless).
+   write an 8-bit RGBA COG with internal overviews (DEFLATE, lossless) and
+   per-band statistics.
 """
 import argparse
 import os
@@ -115,6 +116,7 @@ def main():
     # Crop to the rows and columns that hold data.
     run("gdal_translate", "-q", "-of", "COG", "-co", "COMPRESS=DEFLATE",
         "-co", "PREDICTOR=2", "-co", "OVERVIEW_RESAMPLING=AVERAGE", "-co", "BIGTIFF=NO",
+        "-co", "STATISTICS=YES",
         *crop_window(merc), str(merc), str(a.out))
     print(a.out, a.out.stat().st_size)
 

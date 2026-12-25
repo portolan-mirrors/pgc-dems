@@ -7,7 +7,7 @@
   "id": "pgc-dems-earthdem",
   "title": "EarthDEM",
   "description": "EarthDEM: 2 m strip digital surface models between about 60 degrees north and 60 degrees south, from the Polar Geospatial Center. Only the publicly released strips, around the Great Lakes of North America, are here; PGC restricts the rest to eligible US federal users. Read [AGENTS.md](AGENTS.md) first.",
-  "updated": "2026-12-25T03:00:00Z",
+  "updated": "2026-12-25T04:00:00Z",
   "links": [
     {
       "rel": "root",

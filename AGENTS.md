@@ -102,6 +102,11 @@ $PY tools/validate_cogs.py $W/publish
 PGC_QUERY_LOCAL=1 $PY tests/test_queries.py
 ```
 
+The overview COGs carry per-band statistics (`-co STATISTICS=YES`), which `portolan check`
+requires (PTL-DAT-009). rashid's `--no-data` pass in CI does not read the overviews, so before
+publishing a rebuilt overview, run `portolan check` in a copy of `catalog/` with the data tree
+linked in (outside `catalog/`; see the publish boundary below).
+
 Start chiitiler with `CHIITILER_PORT=13601 CHIITILER_PROCESSES=0 CHIITILER_CACHE_METHOD=none
 npx tsx src/main.ts` in its checkout. It reads no COG, so `tools/render_thumbnail.py` cuts each
 overview to the frame as one PNG and serves it to chiitiler as an image source.

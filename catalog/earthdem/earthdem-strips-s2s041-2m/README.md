@@ -68,65 +68,17 @@ an MD5 `file:checksum` (40 GB); the rest are multipart objects with only
 
 ## Visuals
 
-- **Strip density, then strips by acquisition year** (default): Below zoom 7, the overview COG: how many strips cover each 2.4 km pixel. From zoom 6, each strip footprint is coloured by the year of its stereo pair (`year`).
-- **Strip density, then strips by match-point density**: Below zoom 7, the strip-density overview. From zoom 6, each strip is coloured by `matchtag`, the share of its valid pixels that SETSM matched rather than interpolated. PGC recommends filtering on this field for the highest quality strips.
+- **Strip density, then strips by acquisition year** (default)
+- **Strip density, then strips by match-point density**
+
+Each style's description is in its `style` link in [collection.json](collection.json).
 
 ## Schema
 
-One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form.
-Each column's description is in `table:columns` of [collection.json](collection.json) and in the
-[project README](../README.md#columns). The columns of this index, and how many of its
-4,730 rows give each a value:
-
-| Column | Type | Rows with a value |
-|---|---|---:|
-| `assets` | `struct` | 4,730 |
-| `bbox` | `struct` | 4,730 |
-| `collection` | `string` | 4,730 |
-| `geometry` | `geometry` | 4,730 |
-| `id` | `string` | 4,730 |
-| `links` | `list<struct>` | 4,730 |
-| `stac_extensions` | `list<string>` | 4,730 |
-| `stac_version` | `string` | 4,730 |
-| `type` | `string` | 4,730 |
-| `constellation` | `string` | 4,730 |
-| `created` | `timestamp with time zone` | 4,730 |
-| `datetime` | `timestamp with time zone` | 4,730 |
-| `description` | `string` | 4,730 |
-| `end_datetime` | `timestamp with time zone` | 4,730 |
-| `gsd` | `int64` | 4,730 |
-| `instruments` | `list<string>` | 4,730 |
-| `license` | `string` | 4,730 |
-| `pgc:avg_convergence_angle` | `double` | 4,730 |
-| `pgc:avg_expected_height_accuracy` | `double` | 4,730 |
-| `pgc:avg_sun_elevs` | `list<double>` | 4,730 |
-| `pgc:cloud_area_percent` | `double` | 4,730 |
-| `pgc:cloud_area_sqkm` | `double` | 4,730 |
-| `pgc:geocell` | `string` | 4,730 |
-| `pgc:image_ids` | `list<string>` | 4,730 |
-| `pgc:is_lsf` | `boolean` | 4,730 |
-| `pgc:is_xtrack` | `boolean` | 4,730 |
-| `pgc:masked_matchtag_density` | `double` | 4,730 |
-| `pgc:pairname` | `string` | 4,730 |
-| `pgc:rmse` | `double` | 4,730 |
-| `pgc:s2s_version` | `string` | 4,730 |
-| `pgc:setsm_version` | `string` | 4,730 |
-| `pgc:stripdemid` | `string` | 4,730 |
-| `pgc:valid_area_matchtag_density` | `double` | 4,730 |
-| `pgc:valid_area_percent` | `double` | 4,730 |
-| `pgc:valid_area_sqkm` | `double` | 4,730 |
-| `pgc:water_area_percent` | `double` | 4,730 |
-| `pgc:water_area_sqkm` | `double` | 4,730 |
-| `proj:bbox` | `list<double>` | 4,730 |
-| `proj:centroid` | `struct` | 4,730 |
-| `proj:code` | `string` | 4,730 |
-| `proj:geometry` | `geometry` | 4,730 |
-| `proj:shape` | `list<int64>` | 4,730 |
-| `proj:transform` | `list<double>` | 4,730 |
-| `published` | `timestamp with time zone` | 4,730 |
-| `start_datetime` | `timestamp with time zone` | 4,730 |
-| `title` | `string` | 4,730 |
-| `year` | `integer` | 4,730 (Hive partition key, with `hive_partitioning = true`) |
+One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form,
+with 46 columns. Their names, types and descriptions are in `table:columns`
+of [collection.json](collection.json); the [project README](../README.md#columns) describes them
+once for all strips. Every column has a value in all 4,730 rows.
 
 ## Partitions
 
@@ -149,36 +101,22 @@ Each column's description is in `table:columns` of [collection.json](collection.
 
 ## Known limitations
 
-The limits every strip collection shares, and its suitable and unsuitable uses, are in
-the [project README](../README.md#uses-and-limits). Specific to this collection:
-
 - Only the public Great Lakes subset of EarthDEM is here; PGC restricts the rest to eligible US federal users.
+
+The limits all strips share are in the [project README](../README.md#uses-and-limits).
 
 ## Provenance
 
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/earthdem/strips/s2s041/2m.json) for this
-collection (4,730 items; the newest `published` date is 2022-04-15).
-The method, and the two repairs made to PGC's items, are in the
-[project README](../README.md#provenance).
+collection (4,730 items; the newest `published` date is 2022-04-15), by the
+method in the [project README](../README.md#provenance). A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml)
+rebuilds the cells PGC changes; this index last changed on 2026-12-25.
 
-## How this catalog stays current
+## Licence and citation
 
-A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml) compares PGC's per-cell catalog ETags
-with the last sync and rebuilds only the cells that changed. This collection's index last changed
-on 2026-12-25 (its `updated`).
-
-## Licence, acknowledgement and citation
-
-CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an
-acknowledgement in any published work. For these DEMs:
-
-> Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541.
-
-
-
-
-
-For figures, the policy asks for: "DEM(s) created by the Polar Geospatial Center from Vantor imagery." Citation:
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: "Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541."
+The [project README](../README.md#licence-and-citation) has the rest of PGC's acknowledgement
+policy. Cite:
 
 > Porter, Claire; Howat, Ian; Husby, Erik; Noh, Myoung-Jon; Khuvis, Samuel; Danish, Evan; Tomko, Karen; Gardiner, Judith; Negrete, Adelaide; Yadav, Bidhyananda; Klassen, James; Kelleher, Cole; Cloutier, Michael; Bakker, Jesse; Power, Devin; Enos, Jeremy; Arnold, Galen; Bauer, Greg; Morin, Paul, 2024, “EarthDEM – Strips, Version 4.1”, https://doi.org/10.7910/DVN/YJAH5X, Harvard Dataverse, V1, [Date Accessed].
 

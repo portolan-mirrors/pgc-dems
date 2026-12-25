@@ -16,23 +16,14 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-The tiles that cover a point, with the URL of each DEM COG:
+The 2 m subtiles over Thwaites Glacier, with the date span of the strips merged into each and the URL of its `mad` raster (median absolute deviation):
 
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
+SELECT id, start_datetime::DATE AS first_strip, end_datetime::DATE AS last_strip,
+       assets.mad.href AS mad_cog
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-2m/index/tiles.parquet')
-WHERE ST_Intersects(geometry, ST_Point(-85.62, -78.52));
-```
-
-The 2 m subtiles of the supertile at that point, and the size of each DEM, to plan a download:
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-WITH s AS (SELECT "pgc:supertile" AS st FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-2m/index/tiles.parquet')
-           WHERE ST_Intersects(geometry, ST_Point(-85.62, -78.52)) LIMIT 1)
-SELECT id, round(assets.dem."file:size" / 1e9, 2) AS dem_gb
-FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-mosaics-v2-0-2m/index/tiles.parquet') WHERE "pgc:supertile" = (SELECT st FROM s) ORDER BY id;
+WHERE ST_DWithin(geometry, ST_Point(-106.8, -75.5), 0.5)
+ORDER BY id;
 ```

@@ -34,14 +34,3 @@ SELECT "pgc:geocell" AS geocell, count(*) AS strips, min(year) AS first, max(yea
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = true)
 GROUP BY geocell ORDER BY strips DESC LIMIT 5;
 ```
-
-The best strips of 2025 by match-point density, with the URL of each DEM COG and its size:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SELECT id, datetime, "pgc:valid_area_matchtag_density" AS matchtag,
-       assets.dem.href AS dem, assets.dem."file:size" AS bytes
-FROM read_parquet('https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s041-2m/index/year=2025/items.parquet')
-WHERE "pgc:valid_area_percent" > 0.9
-ORDER BY matchtag DESC LIMIT 5;
-```

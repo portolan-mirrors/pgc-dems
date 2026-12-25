@@ -207,6 +207,11 @@ new = {"partitions": {"year=2020": {"rows": 1, "file_checksum": "a"},
 compute_stats.carry_partition_times(prev, new, "T1")
 check([new["partitions"][k]["updated"] for k in sorted(new["partitions"])] == ["T0", "T1", "T1"],
       f"partition times: {new['partitions']}")
+# A newly retired year gets this sync's time; one retired before keeps its own.
+prev2 = {"partitions": {}, "retired_updated": {"year=2015": "T0"}}
+new2 = {"partitions": {}, "retired": ["year=2015", "year=2016"]}
+compute_stats.carry_partition_times(prev2, new2, "T1")
+check(new2["retired_updated"] == {"year=2015": "T0", "year=2016": "T1"}, f"retired times: {new2}")
 
 check(sync.overlaps(Path("/a/b"), Path("/a/b/c")) and sync.overlaps(Path("/a/b"), Path("/a/b"))
       and not sync.overlaps(Path("/a/b"), Path("/a/c")), "overlaps() is wrong")

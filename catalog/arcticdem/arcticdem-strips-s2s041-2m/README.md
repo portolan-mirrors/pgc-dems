@@ -36,8 +36,7 @@ Release s2s041 dates from October 2022 (data mask included, not applied; improve
 
 ## Quickstart
 
-A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier
-in Greenland, per year, with the best match-point density of each year:
+A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier in Greenland, per year, with the best match-point density of each year:
 
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
@@ -71,66 +70,17 @@ an MD5 `file:checksum` (4.9 TB); the rest are multipart objects with only
 
 ## Visuals
 
-- **Strip density, then strips by acquisition year** (default): Below zoom 7, the overview COG: how many strips cover each 2.4 km pixel. From zoom 6, each strip footprint is coloured by the year of its stereo pair (`year`).
-- **Strip density, then strips by match-point density**: Below zoom 7, the strip-density overview. From zoom 6, each strip is coloured by `matchtag`, the share of its valid pixels that SETSM matched rather than interpolated. PGC recommends filtering on this field for the highest quality strips.
+- **Strip density, then strips by acquisition year** (default)
+- **Strip density, then strips by match-point density**
+
+Each style's description is in its `style` link in [collection.json](collection.json).
 
 ## Schema
 
-One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form.
-Each column's description is in `table:columns` of [collection.json](collection.json) and in the
-[project README](../README.md#columns). The columns of this index, and how many of its
-606,436 rows give each a value:
-
-| Column | Type | Rows with a value |
-|---|---|---:|
-| `assets` | `struct` | 606,436 |
-| `bbox` | `struct` | 606,436 |
-| `collection` | `string` | 606,436 |
-| `geometry` | `geometry` | 606,436 |
-| `id` | `string` | 606,436 |
-| `links` | `list<struct>` | 606,436 |
-| `stac_extensions` | `list<string>` | 606,436 |
-| `stac_version` | `string` | 606,436 |
-| `type` | `string` | 606,436 |
-| `constellation` | `string` | 606,436 |
-| `created` | `timestamp with time zone` | 606,436 |
-| `datetime` | `timestamp with time zone` | 606,436 |
-| `description` | `string` | 606,436 |
-| `end_datetime` | `timestamp with time zone` | 606,436 |
-| `gsd` | `double` | 606,436 |
-| `instruments` | `list<string>` | 606,436 |
-| `license` | `string` | 606,436 |
-| `pgc:avg_convergence_angle` | `double` | 606,424 |
-| `pgc:avg_expected_height_accuracy` | `double` | 606,424 |
-| `pgc:avg_sun_elevs` | `list<double>` | 606,436 |
-| `pgc:cloud_area_percent` | `double` | 606,436 |
-| `pgc:cloud_area_sqkm` | `double` | 606,436 |
-| `pgc:geocell` | `string` | 606,436 |
-| `pgc:image_ids` | `list<string>` | 606,436 |
-| `pgc:is_lsf` | `boolean` | 606,436 |
-| `pgc:is_xtrack` | `boolean` | 606,436 |
-| `pgc:masked_matchtag_density` | `double` | 606,436 |
-| `pgc:pairname` | `string` | 606,436 |
-| `pgc:rmse` | `double` | 606,436 |
-| `pgc:s2s_version` | `string` | 606,436 |
-| `pgc:setsm_version` | `string` | 606,436 |
-| `pgc:stripdemid` | `string` | 606,436 |
-| `pgc:valid_area_matchtag_density` | `double` | 606,436 |
-| `pgc:valid_area_percent` | `double` | 606,436 |
-| `pgc:valid_area_sqkm` | `double` | 606,436 |
-| `pgc:water_area_percent` | `double` | 606,436 |
-| `pgc:water_area_sqkm` | `double` | 606,436 |
-| `proj:bbox` | `list<double>` | 605,596 |
-| `proj:centroid` | `struct` | 605,596 |
-| `proj:code` | `string` | 605,596 |
-| `proj:epsg` | `int64` | 840 |
-| `proj:geometry` | `geometry` | 605,596 |
-| `proj:shape` | `list<int64>` | 605,596 |
-| `proj:transform` | `list<double>` | 605,596 |
-| `published` | `timestamp with time zone` | 606,436 |
-| `start_datetime` | `timestamp with time zone` | 606,436 |
-| `title` | `string` | 606,436 |
-| `year` | `integer` | 606,436 (Hive partition key, with `hive_partitioning = true`) |
+One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form,
+with 47 columns. Their names, types and descriptions are in `table:columns`
+of [collection.json](collection.json); the [project README](../README.md#columns) describes them
+once for all strips. Every column has a value in all 606,436 rows except these, with the rows that have one: `pgc:avg_convergence_angle` (606,424), `pgc:avg_expected_height_accuracy` (606,424), `proj:bbox` (605,596), `proj:centroid` (605,596), `proj:code` (605,596), `proj:epsg` (840), `proj:geometry` (605,596), `proj:shape` (605,596), `proj:transform` (605,596).
 
 ## Partitions
 
@@ -157,9 +107,6 @@ Each column's description is in `table:columns` of [collection.json](collection.
 
 ## Known limitations
 
-The limits every strip collection shares, and its suitable and unsuitable uses, are in
-the [project README](../README.md#uses-and-limits). Specific to this collection:
-
 - Alaska strips acquired from June 2022 on are not public, because of the licence of the source imagery (EOCL).
 - In 840 of the 606,436 rows, PGC's item gives `proj:code`, `proj:shape`, `proj:transform` and `proj:bbox` as null. All of them give the CRS in the older `proj:epsg` field instead. Read the grid from the COG itself there.
 <!-- 840 rows have all four null:
@@ -171,31 +118,20 @@ SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-
 - 1 asset href in PGC's items name a file the bucket does not hold (HTTP 404). They keep the publisher's href and have no `file:size`:
   - <https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m/n68w034/SETSM_s2s041_WV02_20230920_10300100ED6FBF00_10300100EE0F3700_2m_seg1_dem_10m_shade_masked.tif>
 
+The limits all strips share are in the [project README](../README.md#uses-and-limits).
+
 ## Provenance
 
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m.json) for this
-collection (606,436 items; the newest `published` date is 2025-04-14).
-The method, and the two repairs made to PGC's items, are in the
-[project README](../README.md#provenance).
+collection (606,436 items; the newest `published` date is 2025-04-14), by the
+method in the [project README](../README.md#provenance). A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml)
+rebuilds the cells PGC changes; this index last changed on 2026-12-25.
 
-## How this catalog stays current
+## Licence and citation
 
-A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml) compares PGC's per-cell catalog ETags
-with the last sync and rebuilds only the cells that changed. This collection's index last changed
-on 2026-12-25 (its `updated`).
-
-## Licence, acknowledgement and citation
-
-CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an
-acknowledgement in any published work. For these DEMs:
-
-> DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.
-
-For any data access through PGC:
-
-> Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541.
-
-For figures, the policy asks for: "DEM(s) created by the Polar Geospatial Center from Vantor imagery." Citation:
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685."
+The [project README](../README.md#licence-and-citation) has the rest of PGC's acknowledgement
+policy. Cite:
 
 > Porter, C., Howat, I., Noh, M.J., Husby, E., Khuvis, S., Danish, E., Tomko, K., Gardiner, J., Negrete, A., Yadav, B., Klassen, J., Kelleher, C., Cloutier, M., Bakker, J., Enos, J., Arnold, G., Bauer, G., and Morin, P., 2023, “ArcticDEM – Strips, Version 4.1”, https://doi.org/10.7910/DVN/3VDC4W, Harvard Dataverse, V1, [Date Accessed].
 

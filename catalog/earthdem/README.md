@@ -108,6 +108,18 @@ asset whose file is in the bucket and `file:checksum` where that file is a singl
 | `type` | STAC object type. `Feature` in every row. |
 | `year` | Hive partition key, from the path: the year of `datetime`. DuckDB adds it with `hive_partitioning = true`. |
 
+## Licence and citation
+
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)), as PGC's STAC and its [products guide](https://www.pgc.umn.edu/guides/stereo-derived-elevation-models/pgc-dem-products-arcticdem-rema-and-earthdem/) state. PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an acknowledgement in any published work. For these DEMs:
+
+> Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541.
+
+For figures, the policy asks for: "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+
+### Citation: strips s2s041
+
+> Porter, Claire; Howat, Ian; Husby, Erik; Noh, Myoung-Jon; Khuvis, Samuel; Danish, Evan; Tomko, Karen; Gardiner, Judith; Negrete, Adelaide; Yadav, Bidhyananda; Klassen, James; Kelleher, Cole; Cloutier, Michael; Bakker, Jesse; Power, Devin; Enos, Jeremy; Arnold, Galen; Bauer, Greg; Morin, Paul, 2024, “EarthDEM – Strips, Version 4.1”, https://doi.org/10.7910/DVN/YJAH5X, Harvard Dataverse, V1, [Date Accessed].
+
 ## Provenance
 
 `tools/list_bucket.py` lists PGC's bucket (key, size, ETag). `tools/fetch_items.py` reads every

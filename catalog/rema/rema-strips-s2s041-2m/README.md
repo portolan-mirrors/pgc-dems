@@ -46,17 +46,6 @@ FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems
 GROUP BY geocell ORDER BY strips DESC LIMIT 5;
 ```
 
-The best strips of 2025 by match-point density, with the URL of each DEM COG and its size:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SELECT id, datetime, "pgc:valid_area_matchtag_density" AS matchtag,
-       assets.dem.href AS dem, assets.dem."file:size" AS bytes
-FROM read_parquet('https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s041-2m/index/year=2025/items.parquet')
-WHERE "pgc:valid_area_percent" > 0.9
-ORDER BY matchtag DESC LIMIT 5;
-```
-
 Open any linked COG with GDAL, rasterio or another COG reader. PGC's bucket allows anonymous
 reads, range requests and cross-origin requests from any origin.
 
@@ -68,66 +57,17 @@ an MD5 `file:checksum` (3.4 TB); the rest are multipart objects with only
 
 ## Visuals
 
-- **Strip density, then strips by acquisition year** (default): Below zoom 7, the overview COG: how many strips cover each 2.4 km pixel. From zoom 6, each strip footprint is coloured by the year of its stereo pair (`year`).
-- **Strip density, then strips by match-point density**: Below zoom 7, the strip-density overview. From zoom 6, each strip is coloured by `matchtag`, the share of its valid pixels that SETSM matched rather than interpolated. PGC recommends filtering on this field for the highest quality strips.
+- **Strip density, then strips by acquisition year** (default)
+- **Strip density, then strips by match-point density**
+
+Each style's description is in its `style` link in [collection.json](collection.json).
 
 ## Schema
 
-One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form.
-Each column's description is in `table:columns` of [collection.json](collection.json) and in the
-[project README](../README.md#columns). The columns of this index, and how many of its
-443,853 rows give each a value:
-
-| Column | Type | Rows with a value |
-|---|---|---:|
-| `assets` | `struct` | 443,853 |
-| `bbox` | `struct` | 443,853 |
-| `collection` | `string` | 443,853 |
-| `geometry` | `geometry` | 443,853 |
-| `id` | `string` | 443,853 |
-| `links` | `list<struct>` | 443,853 |
-| `stac_extensions` | `list<string>` | 443,853 |
-| `stac_version` | `string` | 443,853 |
-| `type` | `string` | 443,853 |
-| `constellation` | `string` | 443,853 |
-| `created` | `timestamp with time zone` | 443,853 |
-| `datetime` | `timestamp with time zone` | 443,853 |
-| `description` | `string` | 443,853 |
-| `end_datetime` | `timestamp with time zone` | 443,853 |
-| `gsd` | `double` | 443,853 |
-| `instruments` | `list<string>` | 443,853 |
-| `license` | `string` | 443,853 |
-| `pgc:avg_convergence_angle` | `double` | 443,850 |
-| `pgc:avg_expected_height_accuracy` | `double` | 443,850 |
-| `pgc:avg_sun_elevs` | `list<double>` | 443,853 |
-| `pgc:cloud_area_percent` | `double` | 443,853 |
-| `pgc:cloud_area_sqkm` | `double` | 443,853 |
-| `pgc:geocell` | `string` | 443,853 |
-| `pgc:image_ids` | `list<string>` | 443,853 |
-| `pgc:is_lsf` | `boolean` | 443,853 |
-| `pgc:is_xtrack` | `boolean` | 443,853 |
-| `pgc:masked_matchtag_density` | `double` | 443,853 |
-| `pgc:pairname` | `string` | 443,853 |
-| `pgc:rmse` | `double` | 443,853 |
-| `pgc:s2s_version` | `string` | 443,853 |
-| `pgc:setsm_version` | `string` | 443,853 |
-| `pgc:stripdemid` | `string` | 443,853 |
-| `pgc:valid_area_matchtag_density` | `double` | 443,853 |
-| `pgc:valid_area_percent` | `double` | 443,853 |
-| `pgc:valid_area_sqkm` | `double` | 443,853 |
-| `pgc:water_area_percent` | `double` | 443,853 |
-| `pgc:water_area_sqkm` | `double` | 443,853 |
-| `proj:bbox` | `list<double>` | 442,597 |
-| `proj:centroid` | `struct` | 442,597 |
-| `proj:code` | `string` | 442,597 |
-| `proj:epsg` | `int64` | 1,256 |
-| `proj:geometry` | `geometry` | 442,597 |
-| `proj:shape` | `list<int64>` | 442,597 |
-| `proj:transform` | `list<double>` | 442,597 |
-| `published` | `timestamp with time zone` | 443,853 |
-| `start_datetime` | `timestamp with time zone` | 443,853 |
-| `title` | `string` | 443,853 |
-| `year` | `integer` | 443,853 (Hive partition key, with `hive_partitioning = true`) |
+One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form,
+with 47 columns. Their names, types and descriptions are in `table:columns`
+of [collection.json](collection.json); the [project README](../README.md#columns) describes them
+once for all strips. Every column has a value in all 443,853 rows except these, with the rows that have one: `pgc:avg_convergence_angle` (443,850), `pgc:avg_expected_height_accuracy` (443,850), `proj:bbox` (442,597), `proj:centroid` (442,597), `proj:code` (442,597), `proj:epsg` (1,256), `proj:geometry` (442,597), `proj:shape` (442,597), `proj:transform` (442,597).
 
 ## Partitions
 
@@ -155,9 +95,6 @@ Each column's description is in `table:columns` of [collection.json](collection.
 
 ## Known limitations
 
-The limits every strip collection shares, and its suitable and unsuitable uses, are in
-the [project README](../README.md#uses-and-limits). Specific to this collection:
-
 - In 1,256 of the 443,853 rows, PGC's item gives `proj:code`, `proj:shape`, `proj:transform` and `proj:bbox` as null. All of them give the CRS in the older `proj:epsg` field instead. Read the grid from the COG itself there.
 <!-- 1,256 rows have all four null:
 SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = false) HAVING count(*) FILTER (WHERE "proj:code" IS NULL AND "proj:shape" IS NULL AND "proj:transform" IS NULL AND "proj:bbox" IS NULL) <> 1256
@@ -166,36 +103,21 @@ SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-
 SELECT count(*) FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = false) HAVING count(*) FILTER (WHERE "proj:code" IS NULL AND "proj:shape" IS NULL AND "proj:transform" IS NULL AND "proj:bbox" IS NULL AND "proj:epsg" IS NOT NULL) <> 1256
 -->
 
+The limits all strips share are in the [project README](../README.md#uses-and-limits).
+
 ## Provenance
 
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/strips/s2s041/2m.json) for this
-collection (443,853 items; the newest `published` date is 2025-04-14).
-The method, and the two repairs made to PGC's items, are in the
-[project README](../README.md#provenance).
+collection (443,853 items; the newest `published` date is 2025-04-14), by the
+method in the [project README](../README.md#provenance). A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml)
+rebuilds the cells PGC changes; this index last changed on 2026-12-25.
 
-## How this catalog stays current
+## Licence and citation
 
-A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml) compares PGC's per-cell catalog ETags
-with the last sync and rebuilds only the cells that changed. This collection's index last changed
-on 2026-12-25 (its `updated`).
-
-## Licence, acknowledgement and citation
-
-CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an
-acknowledgement in any published work. For these DEMs:
-
-> DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.
-
-For any data access through PGC:
-
-> Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541.
-
-For figures, the policy asks for: "DEM(s) created by the Polar Geospatial Center from Vantor imagery." Citation:
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: "DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685."
+The [project README](../README.md#licence-and-citation) has the rest of PGC's acknowledgement
+policy. Cite:
 
 > Howat, Ian, et al., 2022, “The Reference Elevation Model of Antarctica – Strips, Version 4.1”, https://doi.org/10.7910/DVN/X7NDNY, Harvard Dataverse, V1, [Date Accessed].
-
-The REMA paper:
-
-> Howat, I. M., Porter, C., Smith, B. E., Noh, M.-J., and Morin, P., The Reference Elevation Model of Antarctica, The Cryosphere, 13, 665-674, https://doi.org/10.5194/tc-13-665-2019, 2019.
 
 Contact for this catalog: nissim@radiant.earth.

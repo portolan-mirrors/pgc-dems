@@ -25,8 +25,7 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier
-in Greenland, per year, with the best match-point density of each year:
+A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier in Greenland, per year, with the best match-point density of each year:
 
 ```sql
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;

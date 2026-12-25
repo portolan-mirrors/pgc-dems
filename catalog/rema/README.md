@@ -162,6 +162,36 @@ asset whose file is in the bucket and `file:checksum` where that file is a singl
 | `title` | The item title PGC gives, the same as `id`. |
 | `type` | STAC object type. `Feature` in every row. |
 
+## Licence and citation
+
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)), as PGC's STAC and its [products guide](https://www.pgc.umn.edu/guides/stereo-derived-elevation-models/pgc-dem-products-arcticdem-rema-and-earthdem/) state. PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an acknowledgement in any published work. For these DEMs:
+
+> DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685.
+
+For any data access through PGC:
+
+> Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541.
+
+For figures, the policy asks for: "DEM(s) created by the Polar Geospatial Center from Vantor imagery."
+
+### Citation: strips s2s042
+
+PGC's products guide gives no citation for s2s042. Its citation for release s2s041 is below; name s2s042 where you use it:
+
+> Howat, Ian, et al., 2022, “The Reference Elevation Model of Antarctica – Strips, Version 4.1”, https://doi.org/10.7910/DVN/X7NDNY, Harvard Dataverse, V1, [Date Accessed].
+
+### Citation: strips s2s041
+
+> Howat, Ian, et al., 2022, “The Reference Elevation Model of Antarctica – Strips, Version 4.1”, https://doi.org/10.7910/DVN/X7NDNY, Harvard Dataverse, V1, [Date Accessed].
+
+### Citation: mosaics v2.0
+
+> Howat, Ian, et al., 2022, “The Reference Elevation Model of Antarctica – Mosaics, Version 2”, https://doi.org/10.7910/DVN/EBW8UC, Harvard Dataverse, V1, [Date Accessed].
+
+### The REMA paper
+
+> Howat, I. M., Porter, C., Smith, B. E., Noh, M.-J., and Morin, P., The Reference Elevation Model of Antarctica, The Cryosphere, 13, 665-674, https://doi.org/10.5194/tc-13-665-2019, 2019.
+
 ## Provenance
 
 `tools/list_bucket.py` lists PGC's bucket (key, size, ETag). `tools/fetch_items.py` reads every

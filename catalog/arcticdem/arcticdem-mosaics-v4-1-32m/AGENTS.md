@@ -16,7 +16,7 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-The whole domain at 32 m: how many tiles and DEM bytes a full download takes:
+The whole domain at 32 m: how many tiles and DEM bytes a full download takes, and the tiles built from the most strip DEMs, where the `count` and `mad` rasters say the most:
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
@@ -26,22 +26,10 @@ SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb,
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v4-1-32m/index/tiles.parquet');
 ```
 
-The tiles built from the most strip DEMs, where the `count` and `mad` rasters say the most:
-
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
 SELECT id, "pgc:num_components" AS dems, assets.count.href AS count_cog, assets.mad.href AS mad_cog
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v4-1-32m/index/tiles.parquet')
 ORDER BY dems DESC LIMIT 5;
-```
-
-The tiles that cover a point, with the URL of each DEM COG:
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
-FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v4-1-32m/index/tiles.parquet')
-WHERE ST_Intersects(geometry, ST_Point(-38.46, 72.58));
 ```

@@ -22,24 +22,13 @@ SELECT id FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirror
 
 ## Recipes
 
-How this release adds to s2s041, year by year (a join across the two strip collections):
+Strips per satellite in the last two years, from the sensor code in the id (`WV01`, `WV02`, `WV03`, `GE01`, or a cross-track pair such as `W1W2`):
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-WITH new AS (SELECT year, count(*) AS s2s042 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = true) GROUP BY year),
-     old AS (SELECT year, count(*) AS s2s041 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s041-2m/index/year=*/items.parquet', hive_partitioning = true) GROUP BY year)
-SELECT year, coalesce(s2s041, 0) AS s2s041, s2s042
-FROM new LEFT JOIN old USING (year) ORDER BY year DESC LIMIT 5;
-```
-
-The best strips of 2026 by match-point density, with the URL of each DEM COG and its size:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SELECT id, datetime, "pgc:valid_area_matchtag_density" AS matchtag,
-       assets.dem.href AS dem, assets.dem."file:size" AS bytes
-FROM read_parquet('https://data.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s042-2m/index/year=2026/items.parquet')
-WHERE "pgc:valid_area_percent" > 0.9
-ORDER BY matchtag DESC LIMIT 5;
+SELECT split_part(id, '_', 3) AS sensor, year, count(*) AS strips
+FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/rema/rema-strips-s2s042-2m/index/year=*/items.parquet', hive_partitioning = true)
+WHERE year >= 2025
+GROUP BY ALL ORDER BY year DESC, strips DESC;
 ```

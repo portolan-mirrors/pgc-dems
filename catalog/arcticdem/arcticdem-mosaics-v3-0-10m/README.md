@@ -9,37 +9,22 @@ An index of the 2,488 tiles of the ArcticDEM DEM mosaic v3.0 at 10m, one row per
 
 ## What the data is
 
-Each row is one mosaic tile in NSIDC Sea Ice Polar Stereographic North (EPSG:3413): the DEM in metres above the WGS84
-ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
-`<supertile>_<resolution>_<version>`. The tiles of this collection link these files from
-`assets` (descriptions from PGC's guide): `dem` (32-bit elevation; 2,488 rows), `metadata` (`*_meta.txt` text file; 2,488 rows). Tiles are
-100 by 100 km.
+Each row is one 100 by 100 km tile in NSIDC Sea Ice Polar Stereographic North (EPSG:3413), with heights in metres above the WGS84 ellipsoid.
+Ids follow `<supertile>_<resolution>_<version>`. Each row links `dem`, `metadata`
+(see `assets` in [collection.json](collection.json) for what each is).
 
 Mosaic v3.0 was released in September 2018 (manual selection method). PGC still serves it beside v4.1. The 10m tiles are a reduced-resolution version of the 2 m surface, for regional work. How strips, mosaics, versions and resolutions relate is in the [catalog README](../../README.md#strips-and-mosaics).
 
 ## Quickstart
 
-A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around the point,
-and the bytes of their DEMs. The `bbox` covering column prefilters; `ST_Intersects` keeps only
-real overlaps (a polar or antimeridian tile's bbox can overlap a box its footprint misses):
+The tiles whose newest contributing strip is oldest: where v3.0 is most out of date, and v4.1 or the strips are the better source:
 
 ```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
+INSTALL httpfs; LOAD httpfs;
 SET s3_region = 'us-west-2';
-SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb
+SELECT id, end_datetime AS newest_strip, "pgc:num_components" AS dems
 FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v3-0-10m/index/tiles.parquet')
-WHERE bbox.xmin <= -33.46 AND bbox.xmax >= -43.46 AND bbox.ymin <= 74.58 AND bbox.ymax >= 70.58
-  AND ST_Intersects(geometry, ST_MakeEnvelope(-43.46, 70.58, -33.46, 74.58));
-```
-
-The tiles that cover a point, with the URL of each DEM COG:
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
-FROM read_parquet('s3://us-west-2.opendata.source.coop/portolan-mirrors/pgc-dems/arcticdem/arcticdem-mosaics-v3-0-10m/index/tiles.parquet')
-WHERE ST_Intersects(geometry, ST_Point(-38.46, 72.58));
+ORDER BY end_datetime LIMIT 5;
 ```
 
 Open any linked COG with GDAL, rasterio or another COG reader. PGC's bucket allows anonymous
@@ -53,48 +38,16 @@ an MD5 `file:checksum` (0 GB); the rest are multipart objects with only
 
 ## Visuals
 
-- **Shaded relief tinted by elevation** (default): The mosaic's overview COG: multidirectional hillshade of the mosaic, tinted by height above the WGS84 ellipsoid from dark blue at sea level through grey to yellow at the highest ground (a cividis-like ramp). Needs maplibre-cog-protocol for cog:// sources.
+- **Shaded relief tinted by elevation** (default)
+
+Each style's description is in its `style` link in [collection.json](collection.json).
 
 ## Schema
 
-One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form.
-Each column's description is in `table:columns` of [collection.json](collection.json) and in the
-[project README](../README.md#columns). The columns of this index, and how many of its
-2,488 rows give each a value:
-
-| Column | Type | Rows with a value |
-|---|---|---:|
-| `assets` | `struct` | 2,488 |
-| `bbox` | `struct` | 2,488 |
-| `collection` | `string` | 2,488 |
-| `geometry` | `geometry` | 2,488 |
-| `id` | `string` | 2,488 |
-| `links` | `list<struct>` | 2,488 |
-| `stac_extensions` | `list<string>` | 2,488 |
-| `stac_version` | `string` | 2,488 |
-| `type` | `string` | 2,488 |
-| `constellation` | `string` | 2,488 |
-| `created` | `timestamp with time zone` | 2,488 |
-| `datetime` | `timestamp with time zone` | 2,488 |
-| `description` | `string` | 2,488 |
-| `end_datetime` | `timestamp with time zone` | 2,488 |
-| `gsd` | `int64` | 2,488 |
-| `license` | `string` | 2,488 |
-| `pgc:data_perc` | `double` | 2,488 |
-| `pgc:num_components` | `int64` | 2,488 |
-| `pgc:pairname_ids` | `list<string>` | 2,488 |
-| `pgc:release_version` | `string` | 2,488 |
-| `pgc:supertile` | `string` | 2,488 |
-| `pgc:tile` | `string` | 2,488 |
-| `proj:bbox` | `list<double>` | 2,488 |
-| `proj:centroid` | `struct` | 2,488 |
-| `proj:code` | `string` | 2,488 |
-| `proj:geometry` | `geometry` | 2,488 |
-| `proj:shape` | `list<int64>` | 2,488 |
-| `proj:transform` | `list<double>` | 2,488 |
-| `published` | `timestamp with time zone` | 2,488 |
-| `start_datetime` | `timestamp with time zone` | 2,488 |
-| `title` | `string` | 2,488 |
+One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form,
+with 31 columns. Their names, types and descriptions are in `table:columns`
+of [collection.json](collection.json); the [project README](../README.md#columns) describes them
+once for all mosaics. Every column has a value in all 2,488 rows.
 
 ## Partitions
 
@@ -104,36 +57,22 @@ Each column's description is in `table:columns` of [collection.json](collection.
 
 ## Known limitations
 
-The limits every mosaic collection shares, and its suitable and unsuitable uses, are in
-the [project README](../README.md#uses-and-limits). Specific to this collection:
-
 - Alaska strips acquired from June 2022 on are not public, because of the licence of the source imagery (EOCL).
+
+The limits all mosaics share are in the [project README](../README.md#uses-and-limits).
 
 ## Provenance
 
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v3.0/10m.json) for this
-collection (2,488 items; the newest `published` date is 2018-09-09).
-The method, and the two repairs made to PGC's items, are in the
-[project README](../README.md#provenance).
+collection (2,488 items; the newest `published` date is 2018-09-09), by the
+method in the [project README](../README.md#provenance). A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml)
+rebuilds the cells PGC changes; this index last changed on 2026-12-25.
 
-## How this catalog stays current
+## Licence and citation
 
-A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml) compares PGC's per-cell catalog ETags
-with the last sync and rebuilds only the cells that changed. This collection's index last changed
-on 2026-12-25 (its `updated`).
-
-## Licence, acknowledgement and citation
-
-CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). PGC's [acknowledgement policy](https://www.pgc.umn.edu/guides/user-services/acknowledgement-policy/) requires an
-acknowledgement in any published work. For these DEMs:
-
-> DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.
-
-For any data access through PGC:
-
-> Geospatial support for this work provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 2129685, and 2434541.
-
-For figures, the policy asks for: "DEM(s) created by the Polar Geospatial Center from Vantor imagery." Citation:
+CC BY 4.0 ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). Acknowledge PGC in any published work with: "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685."
+The [project README](../README.md#licence-and-citation) has the rest of PGC's acknowledgement
+policy. Cite:
 
 PGC's products guide gives no citation for v3.0. Its citation for release v4.1 is below; name v3.0 where you use it:
 

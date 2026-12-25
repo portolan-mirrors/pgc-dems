@@ -306,7 +306,9 @@ def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
             "id": f"{c['id']}-{dec}",
             "title": f"{title_of(c)}: {dec}",
             "description": desc,
-            "updated": max(p["updated"] for _, p in years),
+            "updated": max([p["updated"] for _, p in years]
+                           + [t for k, t in st.get("retired_updated", {}).items()
+                              if decade(k.split("=")[1]) == dec]),
             "links": [
                 {"rel": "root", "href": "../../../catalog.json", "type": "application/json"},
                 {"rel": "parent", "href": "../collection.json", "type": "application/json"},
@@ -595,6 +597,10 @@ asset whose file is in the bucket and `file:checksum` where that file is a singl
 
 {"\n\n".join(f"### {k.capitalize()}\n\n" + column_reference(k, [c for c in mine if c['kind'] == k]) for k in kinds)}
 
+## Licence and citation
+
+{licence_section(project, mine)}
+
 ## Provenance
 
 `tools/list_bucket.py` lists PGC's bucket (key, size, ETag). `tools/fetch_items.py` reads every
@@ -837,14 +843,16 @@ asset is that year's partition.
 
 # ---------------------------------------------------------------- docs
 
-def schema_table(c: dict, st: dict) -> str:
-    rows = ["| Column | Type | Rows with a value |", "|---|---|---:|"]
-    for name, typ in SCHEMAS[c["id"]]:
-        rows.append(f"| `{name}` | `{typ}` | {n(st['non_null'][name])} |")
-    if c["kind"] == "strips":
-        rows.append(f"| `year` | `integer` | {n(st['rows'])} (Hive partition key, with "
-                    "`hive_partitioning = true`) |")
-    return "\n".join(rows)
+def schema_gaps(c: dict, st: dict) -> str:
+    """The columns some rows leave empty: the schema facts of this collection
+    that the shared reference cannot give."""
+    rows = st["rows"]
+    gaps = [(k, v) for k, v in st["non_null"].items() if v < rows]
+    if not gaps:
+        return f"Every column has a value in all {n(rows)} rows."
+    lst = ", ".join(f"`{k}` ({'none' if v == 0 else n(v)})" for k, v in gaps)
+    return (f"Every column has a value in all {n(rows)} rows except these, with the rows that "
+            f"have one: {lst}.")
 
 
 def column_reference(kind: str, colls: list[dict]) -> str:
@@ -881,136 +889,134 @@ def partition_table(c: dict, st: dict) -> str:
     return "\n".join(rows)
 
 
+def sql(text: str) -> str:
+    return "```sql\n" + text.strip() + "\n```"
+
+
+HEAD = "INSTALL httpfs; LOAD httpfs;\nSET s3_region = 'us-west-2';\n"
+SPATIAL = "INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;\nSET s3_region = 'us-west-2';\n"
+
+
 def queries(c: dict, st: dict) -> str:
-    """Recipes that fit what this collection is used for: they differ by
-    release, resolution and project, so each guide shows its own use."""
+    """One set of recipes per collection, each answering a question that
+    fits what that release, resolution and project is used for."""
     g = glob_of(c)
     lon, lat = POINTS[c["project"]]
+    cid = c["id"]
+    point = ("The tiles that cover a point, with the URL of each DEM COG:\n\n" + sql(
+        SPATIAL + f"""SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
+FROM read_parquet('{g}')
+WHERE ST_Intersects(geometry, ST_Point({lon}, {lat}));"""))
     if c["kind"] == "strips":
         y = max(k.split("=")[1] for k in st["partitions"])
-        best = f"""The best strips of {y} by match-point density, with the URL of each DEM COG and its size:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
+        best = (f"The best strips of {y} by match-point density, with the URL of each DEM COG and its "
+                "size:\n\n" + sql(f"""INSTALL httpfs; LOAD httpfs;
 SELECT id, datetime, "pgc:valid_area_matchtag_density" AS matchtag,
        assets.dem.href AS dem, assets.dem."file:size" AS bytes
 FROM read_parquet('{https_index(c, f"year={y}")}')
 WHERE "pgc:valid_area_percent" > 0.9
-ORDER BY matchtag DESC LIMIT 5;
-```"""
-        if c["version"] == "s2s042":
-            old = BY_ID[f"{c['project']}-strips-s2s041-2m"]
-            return f"""How this release adds to s2s041, year by year (a join across the two strip collections):
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SET s3_region = 'us-west-2';
-WITH new AS (SELECT year, count(*) AS s2s042 FROM read_parquet('{g}', hive_partitioning = true) GROUP BY year),
-     old AS (SELECT year, count(*) AS s2s041 FROM read_parquet('{glob_of(old)}', hive_partitioning = true) GROUP BY year)
+ORDER BY matchtag DESC LIMIT 5;"""))
+    if cid == "arcticdem-strips-s2s042-2m":
+        old = glob_of(BY_ID["arcticdem-strips-s2s041-2m"])
+        return ("How this release adds to s2s041, year by year (a join across the two strip "
+                "collections):\n\n" + sql(HEAD + f"""WITH new AS (SELECT year, count(*) AS s2s042 FROM read_parquet('{g}', hive_partitioning = true) GROUP BY year),
+     old AS (SELECT year, count(*) AS s2s041 FROM read_parquet('{old}', hive_partitioning = true) GROUP BY year)
 SELECT year, coalesce(s2s041, 0) AS s2s041, s2s042
-FROM new LEFT JOIN old USING (year) ORDER BY year DESC LIMIT 5;
-```
-
-{best}"""
-        if c["project"] == "earthdem":
-            return f"""Strips per UTM zone (`proj:code`), the CRS each COG is in:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SET s3_region = 'us-west-2';
-SELECT "proj:code" AS crs, count(*) AS strips, round(sum(assets.dem."file:size") / 1e9, 1) AS dem_gb
-FROM read_parquet('{g}', hive_partitioning = false)
-GROUP BY crs ORDER BY strips DESC;
-```
-
-{best}"""
-        if c["project"] == "arcticdem":
-            jlon, jlat = -49.9, 69.17  # Jakobshavn Isbrae (Sermeq Kujalleq), Greenland
-            return f"""A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest glacier
-in Greenland, per year, with the best match-point density of each year:
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-SELECT year, count(*) AS strips, max("pgc:valid_area_matchtag_density") AS best_matchtag
+FROM new LEFT JOIN old USING (year) ORDER BY year DESC LIMIT 5;"""))
+    if cid == "rema-strips-s2s042-2m":
+        return ("Strips per satellite in the last two years, from the sensor code in the id "
+                "(`WV01`, `WV02`, `WV03`, `GE01`, or a cross-track pair such as `W1W2`):\n\n" + sql(
+                    HEAD + f"""SELECT split_part(id, '_', 3) AS sensor, year, count(*) AS strips
+FROM read_parquet('{g}', hive_partitioning = true)
+WHERE year >= {int(y) - 1}
+GROUP BY ALL ORDER BY year DESC, strips DESC;"""))
+    if cid == "arcticdem-strips-s2s041-2m":
+        jlon, jlat = -49.9, 69.17  # Jakobshavn Isbrae (Sermeq Kujalleq), Greenland
+        return ("A time series: every strip over Jakobshavn Isbrae (Sermeq Kujalleq), the fastest "
+                "glacier in Greenland, per year, with the best match-point density of each year:\n\n"
+                + sql(SPATIAL + f"""SELECT year, count(*) AS strips, max("pgc:valid_area_matchtag_density") AS best_matchtag
 FROM read_parquet('{g}', hive_partitioning = true)
 WHERE bbox.xmin <= {jlon} AND bbox.xmax >= {jlon} AND bbox.ymin <= {jlat} AND bbox.ymax >= {jlat}
   AND ST_Intersects(geometry, ST_Point({jlon}, {jlat}))
-GROUP BY year ORDER BY year DESC LIMIT 5;
-```
-
-{best}"""
-        return f"""The geocells with the most strips, and the years they span:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SET s3_region = 'us-west-2';
-SELECT "pgc:geocell" AS geocell, count(*) AS strips, min(year) AS first, max(year) AS last
+GROUP BY year ORDER BY year DESC LIMIT 5;""") + "\n\n" + best)
+    if cid == "rema-strips-s2s041-2m":
+        return ("The geocells with the most strips, and the years they span:\n\n" + sql(
+            HEAD + f"""SELECT "pgc:geocell" AS geocell, count(*) AS strips, min(year) AS first, max(year) AS last
 FROM read_parquet('{g}', hive_partitioning = true)
-GROUP BY geocell ORDER BY strips DESC LIMIT 5;
-```
-
-{best}"""
-    point = f"""The tiles that cover a point, with the URL of each DEM COG:
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.dem.href AS dem
-FROM read_parquet('{g}')
-WHERE ST_Intersects(geometry, ST_Point({lon}, {lat}));
-```"""
-    if c["res"] == "2m":
-        return f"""{point}
-
-The 2 m subtiles of the supertile at that point, and the size of each DEM, to plan a download:
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-WITH s AS (SELECT "pgc:supertile" AS st FROM read_parquet('{g}')
+GROUP BY geocell ORDER BY strips DESC LIMIT 5;"""))
+    if cid == "earthdem-strips-s2s041-2m":
+        return ("Strips per UTM zone (`proj:code`), the CRS each COG is in:\n\n" + sql(
+            HEAD + f"""SELECT "proj:code" AS crs, count(*) AS strips, round(sum(assets.dem."file:size") / 1e9, 1) AS dem_gb
+FROM read_parquet('{g}', hive_partitioning = false)
+GROUP BY crs ORDER BY strips DESC;""") + "\n\n" + best)
+    if cid in ("arcticdem-mosaics-v4-1-2m",):
+        return point + ("\n\nThe 2 m subtiles of the supertile at that point, and the size of each "
+                        "DEM, to plan a download:\n\n") + sql(SPATIAL + f"""WITH s AS (SELECT "pgc:supertile" AS st FROM read_parquet('{g}')
            WHERE ST_Intersects(geometry, ST_Point({lon}, {lat})) LIMIT 1)
 SELECT id, round(assets.dem."file:size" / 1e9, 2) AS dem_gb
-FROM read_parquet('{g}') WHERE "pgc:supertile" = (SELECT st FROM s) ORDER BY id;
-```"""
-    if c["res"] == "10m":
+FROM read_parquet('{g}') WHERE "pgc:supertile" = (SELECT st FROM s) ORDER BY id;""")
+    if cid == "arcticdem-mosaics-v3-0-2m":
+        new = glob_of(BY_ID["arcticdem-mosaics-v4-1-2m"])
+        return ("v3.0 beside v4.1 for the supertiles around a point: how many strip DEMs each "
+                "version merged into each subtile (a join across the two mosaic versions):\n\n" + sql(
+                    SPATIAL + f"""WITH old AS (SELECT "pgc:supertile" AS st, "pgc:tile" AS tile, "pgc:num_components" AS v30
+                  FROM read_parquet('{g}') WHERE ST_DWithin(geometry, ST_Point({lon}, {lat}), 1)),
+     new AS (SELECT "pgc:tile" AS tile, "pgc:num_components" AS v41 FROM read_parquet('{new}'))
+SELECT st, tile, v30, v41 FROM old LEFT JOIN new USING (tile) ORDER BY tile LIMIT 8;"""))
+    if cid == "arcticdem-mosaics-v4-1-10m":
         b = (lon - 5, lat - 2, lon + 5, lat + 2)
-        return f"""A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around the point,
-and the bytes of their DEMs. The `bbox` covering column prefilters; `ST_Intersects` keeps only
-real overlaps (a polar or antimeridian tile's bbox can overlap a box its footprint misses):
-
-```sql
-INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-SET s3_region = 'us-west-2';
-SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb
+        return ("A regional read: the tiles whose footprints meet a box of 10 by 4 degrees around "
+                "the point, and the bytes of their DEMs. The `bbox` covering column prefilters; "
+                "`ST_Intersects` keeps only real overlaps (a polar or antimeridian tile's bbox can "
+                "overlap a box its footprint misses):\n\n" + sql(SPATIAL + f"""SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb
 FROM read_parquet('{g}')
 WHERE bbox.xmin <= {b[2]} AND bbox.xmax >= {b[0]} AND bbox.ymin <= {b[3]} AND bbox.ymax >= {b[1]}
-  AND ST_Intersects(geometry, ST_MakeEnvelope({b[0]}, {b[1]}, {b[2]}, {b[3]}));
-```
-
-{point}"""
-    extra = ("" if c["version"] == "v3.0" else """
-The tiles built from the most strip DEMs, where the `count` and `mad` rasters say the most:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SET s3_region = 'us-west-2';
-SELECT id, "pgc:num_components" AS dems, assets.count.href AS count_cog, assets.mad.href AS mad_cog
-FROM read_parquet('""" + g + """')
-ORDER BY dems DESC LIMIT 5;
-```
-""")
-    return f"""The whole domain at 32 m: how many tiles and DEM bytes a full download takes:
-
-```sql
-INSTALL httpfs; LOAD httpfs;
-SET s3_region = 'us-west-2';
-SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb,
+  AND ST_Intersects(geometry, ST_MakeEnvelope({b[0]}, {b[1]}, {b[2]}, {b[3]}));"""))
+    if cid == "arcticdem-mosaics-v3-0-10m":
+        return ("The tiles whose newest contributing strip is oldest: where v3.0 is most out of "
+                "date, and v4.1 or the strips are the better source:\n\n" + sql(
+                    HEAD + f"""SELECT id, end_datetime AS newest_strip, "pgc:num_components" AS dems
+FROM read_parquet('{g}')
+ORDER BY end_datetime LIMIT 5;"""))
+    if cid == "arcticdem-mosaics-v4-1-32m":
+        return ("The whole domain at 32 m: how many tiles and DEM bytes a full download takes, and "
+                "the tiles built from the most strip DEMs, where the `count` and `mad` rasters say "
+                "the most:\n\n" + sql(HEAD + f"""SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb,
        min(start_datetime) AS first_strip, max(end_datetime) AS last_strip
-FROM read_parquet('{g}');
-```
-{extra}
-{point}"""
+FROM read_parquet('{g}');""") + "\n\n" + sql(HEAD + f"""SELECT id, "pgc:num_components" AS dems, assets.count.href AS count_cog, assets.mad.href AS mad_cog
+FROM read_parquet('{g}')
+ORDER BY dems DESC LIMIT 5;"""))
+    if cid == "arcticdem-mosaics-v3-0-32m":
+        strips = glob_of(BY_ID["arcticdem-strips-s2s041-2m"])
+        return ("The strips behind one tile: unnest the tile's `pgc:pairname_ids` and find each "
+                "pair's s2s041 strip segments (a join from a mosaic to the strips):\n\n" + sql(
+                    SPATIAL + f"""WITH t AS (SELECT unnest("pgc:pairname_ids") AS pair FROM read_parquet('{g}')
+           WHERE ST_Intersects(geometry, ST_Point({lon}, {lat})))
+SELECT s.id, s.datetime, s.assets.dem.href AS dem
+FROM read_parquet('{strips}', hive_partitioning = false) s
+JOIN t ON s."pgc:pairname" = t.pair
+ORDER BY s.datetime DESC LIMIT 5;"""))
+    if cid == "rema-mosaics-v2-0-2m":
+        tlon, tlat = -106.8, -75.5  # Thwaites Glacier
+        return ("The 2 m subtiles over Thwaites Glacier, with the date span of the strips merged "
+                "into each and the URL of its `mad` raster (median absolute deviation):\n\n" + sql(
+                    SPATIAL + f"""SELECT id, start_datetime::DATE AS first_strip, end_datetime::DATE AS last_strip,
+       assets.mad.href AS mad_cog
+FROM read_parquet('{g}')
+WHERE ST_DWithin(geometry, ST_Point({tlon}, {tlat}), 0.5)
+ORDER BY id;"""))
+    if cid == "rema-mosaics-v2-0-10m":
+        return ("How many strip DEMs went into each tile, as a histogram: where REMA's surface rests "
+                "on few DEMs, its `mad` and `count` rasters deserve a look:\n\n" + sql(
+                    HEAD + f"""SELECT least(("pgc:num_components" // 25) * 25, 200) AS dems_from, count(*) AS tiles
+FROM read_parquet('{g}')
+GROUP BY ALL ORDER BY dems_from;"""))
+    if cid == "rema-mosaics-v2-0-32m":
+        return ("The whole continent at 32 m: tiles, DEM bytes and the date span of the strips:\n\n"
+                + sql(HEAD + f"""SELECT count(*) AS tiles, round(sum(assets.dem."file:size") / 1e9, 2) AS dem_gb,
+       min(start_datetime) AS first_strip, max(end_datetime) AS last_strip
+FROM read_parquet('{g}');""") + "\n\n" + point)
+    raise SystemExit(f"{cid}: no recipes")
 
 
 # A point inside each project's coverage, used in the recipes: Summit Station
@@ -1088,7 +1094,9 @@ def mosaic_asset_list(st: dict) -> str:
     unknown = set(keys) - set(MOSAIC_ASSETS)
     if unknown:
         raise SystemExit(f"mosaic asset keys with no description: {sorted(unknown)}")
-    return ", ".join(f"`{k}` ({MOSAIC_ASSETS[k]}; {n(keys[k])} rows)" for k in MOSAIC_ASSETS if k in keys)
+    rows = max(keys.values())
+    return ", ".join(f"`{k}` ({MOSAIC_ASSETS[k]}" + ("" if keys[k] == rows else f"; {n(keys[k])} rows")
+                     + ")" for k in MOSAIC_ASSETS if k in keys)
 
 
 def null_proj_note(c: dict, st: dict) -> str:
@@ -1121,19 +1129,43 @@ def missing_note(st: dict) -> str:
             f"the publisher's href and have no `file:size`:\n{shown}{more}\n")
 
 
-def coll_readme(c: dict, coll: dict, st: dict, styles: dict) -> str:
-    proj = PROJECTS[c["project"]]
-    strips = c["kind"] == "strips"
-    a = st["assets"]
+def cites_for(c: dict) -> str:
     cite_text, _, own = citation(c)
-    ack = proj["acknowledgement"]
     cites = f"> {cite_text}" if cite_text else ""
     if cite_text and not own:
         cites = (f"PGC's products guide gives no citation for {c['version']}. Its citation for "
                  f"release {CITED_VERSION[(c['project'], c['kind'])]} is below; name {c['version']} "
                  f"where you use it:\n\n" + cites)
-    if c["project"] == "rema":
-        cites += f"\n\nThe REMA paper:\n\n> {REMA_PAPER}"
+    return cites
+
+
+def licence_section(project: str, mine: list[dict]) -> str:
+    """The project's acknowledgement and one citation per release, once."""
+    proj = PROJECTS[project]
+    ack = proj["acknowledgement"]
+    out = [f"CC BY 4.0 ([legal code]({LICENSE_URL})), as PGC's STAC and its "
+           f"[products guide]({PRODUCTS_GUIDE}) state. PGC's [acknowledgement policy]({ACK_POLICY}) "
+           "requires an acknowledgement in any published work. For these DEMs:", "",
+           f"> {ack or ACK_SERVICES}", ""]
+    if ack:
+        out += ["For any data access through PGC:", "", f"> {ACK_SERVICES}", ""]
+    out += [f"For figures, the policy asks for: \"{ATTRIBUTION}\"", ""]
+    seen = set()
+    for c in mine:
+        key = (c["kind"], c["version"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out += [f"### Citation: {c['kind']} {c['version']}", "", cites_for(c), ""]
+    if project == "rema":
+        out += ["### The REMA paper", "", f"> {REMA_PAPER}", ""]
+    return "\n".join(out).rstrip()
+
+
+def coll_readme(c: dict, coll: dict, st: dict, styles: dict) -> str:
+    proj = PROJECTS[c["project"]]
+    strips = c["kind"] == "strips"
+    a = st["assets"]
     product = (f"""Each row is one strip DEM segment: a 2 m digital surface model in metres above the
 WGS84 ellipsoid, from one stereo pair of WorldView or GeoEye images. The guide's naming key is
 `SETSM_<version>_<sensor>_<date>_<image 1>_<image 2>_<resolution>_<segment>`; ids of strips built
@@ -1151,13 +1183,12 @@ WHERE regexp_matches(id, '_lsf_seg[0-9]+$') IS DISTINCT FROM "pgc:is_lsf" LIMIT 
 Strips are in {proj['crs_name']}. From s2s040 on, the strip DEM rasters are not masked: apply the
 `mask` bitmask yourself where you need the quality filter."""
                if strips else
-               f"""Each row is one mosaic tile in {proj['crs_name']}: the DEM in metres above the WGS84
-ellipsoid, plus the auxiliary rasters PGC provides for the version. The naming key is
-{'`<supertile>_<subtile>_<resolution>_<version>`' if c['res'] == '2m' else '`<supertile>_<resolution>_<version>`'}. The tiles of this collection link these files from
-`assets` (descriptions from PGC's guide): {mosaic_asset_list(st)}. Tiles are
-{'50 by 50 km subtiles' if c['res'] == '2m' else '100 by 100 km'}.""")
-    style_lines = "\n".join(f"- **{t}**{' (default)' if i == 0 else ''}: {d}"
-                            for i, (t, _, d) in enumerate(styles.values()))
+               f"""Each row is one {'50 by 50 km subtile' if c['res'] == '2m' else '100 by 100 km tile'} in {proj['crs_name']}, with heights in metres above the WGS84 ellipsoid.
+Ids follow {'`<supertile>_<subtile>_<resolution>_<version>`' if c['res'] == '2m' else '`<supertile>_<resolution>_<version>`'}. Each row links {', '.join(f'`{k}`' for k in MOSAIC_ASSETS if k in st['asset_keys'])}
+(see `assets` in [collection.json](collection.json) for what each is).""")
+    style_lines = "\n".join(f"- **{t}**{' (default)' if i == 0 else ''}"
+                            for i, (t, _, d) in enumerate(styles.values())) + (
+        "\n\nEach style's description is in its `style` link in [collection.json](collection.json).")
     return f"""# {coll['title']}
 
 {nav_line(f'{cpath(c)}/collection.json')}
@@ -1192,12 +1223,10 @@ an MD5 `file:checksum` ({tb(a['checksum_bytes'])}); the rest are multipart objec
 
 ## Schema
 
-One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form.
-Each column's description is in `table:columns` of [collection.json](collection.json) and in the
-[project README](../README.md#columns). The columns of this index, and how many of its
-{n(st['rows'])} rows give each a value:
-
-{schema_table(c, st)}
+One row per PGC item, in [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) form,
+with {len(SCHEMAS[c['id']])} columns. Their names, types and descriptions are in `table:columns`
+of [collection.json](collection.json); the [project README](../README.md#columns) describes them
+once for all {c['kind']}. {schema_gaps(c, st)}
 
 ## Partitions
 
@@ -1205,38 +1234,24 @@ Each column's description is in `table:columns` of [collection.json](collection.
 
 ## Known limitations
 
-The limits every {c['kind'][:-1]} collection shares, and its suitable and unsuitable uses, are in
-the [project README](../README.md#uses-and-limits). Specific to this collection:
-
 {own_limits(c, st)}
+
+The limits all {c['kind']} share are in the [project README](../README.md#uses-and-limits).
 
 ## Provenance
 
 Built from every item JSON under PGC's [static STAC catalog]({c['upstream_json']}) for this
-collection ({n(st['rows'])} items; the newest `published` date is {st['newest_published']}).
-The method, and the two repairs made to PGC's items, are in the
-[project README](../README.md#provenance).
+collection ({n(st['rows'])} items; the newest `published` date is {st['newest_published']}), by the
+method in the [project README](../README.md#provenance). A [daily job]({REPO}/blob/main/.github/workflows/sync.yml)
+rebuilds the cells PGC changes; this index last changed on {st['synced'][:10]}.
 
-## How this catalog stays current
+## Licence and citation
 
-A [daily job]({REPO}/blob/main/.github/workflows/sync.yml) compares PGC's per-cell catalog ETags
-with the last sync and rebuilds only the cells that changed. This collection's index last changed
-on {st['synced'][:10]} (its `updated`).
+CC BY 4.0 ([legal code]({LICENSE_URL})). Acknowledge PGC in any published work with: "{proj['acknowledgement'] or ACK_SERVICES}"
+The [project README](../README.md#licence-and-citation) has the rest of PGC's acknowledgement
+policy. Cite:
 
-## Licence, acknowledgement and citation
-
-CC BY 4.0 ([legal code]({LICENSE_URL})). PGC's [acknowledgement policy]({ACK_POLICY}) requires an
-acknowledgement in any published work. For these DEMs:
-
-> {ack or ACK_SERVICES}
-
-{"For any data access through PGC:" if ack else ""}
-
-{"> " + ACK_SERVICES if ack else ""}
-
-For figures, the policy asks for: "{ATTRIBUTION}" Citation:
-
-{cites}
+{cites_for(c)}
 
 Contact for this catalog: {CONTACT}.
 """

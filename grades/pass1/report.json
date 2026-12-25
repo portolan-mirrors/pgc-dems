@@ -213,7 +213,7 @@
    },
    "quote": null,
    "fact": "/nodes/8/links",
-   "evidence": "At 8593d35, /nodes/8/links of the 2010s catalog holds root, parent, describedby, agents and item links but no via or canonical; catalog/arcticdem/arcticdem-strips-s2s041-2m/2010s/year-2010/year-2010.json at 8593d35 has no properties.updated.",
+   "evidence": "At 8593d35, /nodes/8/links of the 2010s catalog holds only root, parent, describedby and agents (its ten item links are counted in /nodes/8/item_link_count): no via or canonical. catalog/arcticdem/arcticdem-strips-s2s041-2m/2010s/year-2010/year-2010.json at 8593d35 has no properties.updated.",
    "fix": "Add a via link to PGC's collection JSON on decade catalogs and year items, and updated on year items."
   }
  ],

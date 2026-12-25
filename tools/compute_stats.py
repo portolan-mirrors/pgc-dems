@@ -157,6 +157,10 @@ def carry_partition_times(prev: dict, new: dict, synced: str) -> None:
         q = dict(prev.get("partitions", {}).get(key, {}))
         was = q.pop("updated", None)
         p["updated"] = was if was and q == p else synced
+    # A retired year's time is when it was retired: its decade catalog lost
+    # an item then.
+    before = prev.get("retired_updated", {})
+    new["retired_updated"] = {k: before.get(k, synced) for k in new.get("retired", [])}
 
 
 def main() -> None:

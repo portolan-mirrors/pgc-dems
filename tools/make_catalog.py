@@ -273,7 +273,7 @@ def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
                         f"in {PROJECTS[c['project']]['crs_name']}."),
                     "datetime": None,
                     "start_datetime": p["start"], "end_datetime": p["end"],
-                    "updated": st["synced"],
+                    "updated": p["updated"],
                     "table:row_count": p["rows"],
                     "table:primary_geometry": "geometry",
                     "table:columns": describe_columns(c, SCHEMAS[c["id"]]),
@@ -306,7 +306,7 @@ def strip_items(c: dict, st: dict, cdir: Path) -> list[dict]:
             "id": f"{c['id']}-{dec}",
             "title": f"{title_of(c)}: {dec}",
             "description": desc,
-            "updated": st["synced"],
+            "updated": max(p["updated"] for _, p in years),
             "links": [
                 {"rel": "root", "href": "../../../catalog.json", "type": "application/json"},
                 {"rel": "parent", "href": "../collection.json", "type": "application/json"},

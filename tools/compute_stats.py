@@ -150,6 +150,15 @@ def measure(c: dict, data: Path, work: Path) -> dict:
     return st
 
 
+def carry_partition_times(prev: dict, new: dict, synced: str) -> None:
+    """Each partition keeps its own time of last change: one whose file and
+    stats are unchanged keeps the previous time; the rest get synced."""
+    for key, p in new["partitions"].items():
+        q = dict(prev.get("partitions", {}).get(key, {}))
+        was = q.pop("updated", None)
+        p["updated"] = was if was and q == p else synced
+
+
 def main() -> None:
     data, work, synced = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     only = sys.argv[4:]
@@ -165,6 +174,7 @@ def main() -> None:
         new = measure(c, data, work)
         schemas[c["id"]] = schema_of(c, data)
         prev = colls.get(c["id"], {})
+        carry_partition_times(prev, new, synced)
         same = {k: v for k, v in prev.items() if k != "synced"} == new
         new["synced"] = prev["synced"] if same and "synced" in prev else synced
         colls[c["id"]] = new

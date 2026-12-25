@@ -207,13 +207,13 @@
    "severity": "minor",
    "kind": "missing",
    "where": {
-    "node": "arcticdem/arcticdem-strips-s2s041-2m",
-    "file": "docs/arcticdem__arcticdem-strips-s2s041-2m__2010s/AGENTS.md",
+    "node": "arcticdem/arcticdem-strips-s2s041-2m/2010s",
+    "file": "catalog/arcticdem/arcticdem-strips-s2s041-2m/2010s/catalog.json at 8593d35",
     "line": null
    },
    "quote": null,
-   "fact": "/nodes",
-   "evidence": "The 2010s subcatalog has no via or canonical link, and its year-2010 item has no updated.",
+   "fact": "/nodes/8/links",
+   "evidence": "At 8593d35, /nodes/8/links of the 2010s catalog holds root, parent, describedby, agents and item links but no via or canonical; catalog/arcticdem/arcticdem-strips-s2s041-2m/2010s/year-2010/year-2010.json at 8593d35 has no properties.updated.",
    "fix": "Add a via link to PGC's collection JSON on decade catalogs and year items, and updated on year items."
   }
  ],

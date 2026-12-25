@@ -197,6 +197,17 @@ with tempfile.TemporaryDirectory() as td:
         sync.run, sync.PENDING = real_run, real_pending
     check(refused and not calls, "a generation with a missing staged file was published")
 
+# Partition times: only the changed year moves.
+import compute_stats  # noqa: E402
+prev = {"partitions": {"year=2020": {"rows": 1, "file_checksum": "a", "updated": "T0"},
+                       "year=2021": {"rows": 2, "file_checksum": "b", "updated": "T0"}}}
+new = {"partitions": {"year=2020": {"rows": 1, "file_checksum": "a"},
+                      "year=2021": {"rows": 3, "file_checksum": "c"},
+                      "year=2022": {"rows": 1, "file_checksum": "d"}}}
+compute_stats.carry_partition_times(prev, new, "T1")
+check([new["partitions"][k]["updated"] for k in sorted(new["partitions"])] == ["T0", "T1", "T1"],
+      f"partition times: {new['partitions']}")
+
 check(sync.overlaps(Path("/a/b"), Path("/a/b/c")) and sync.overlaps(Path("/a/b"), Path("/a/b"))
       and not sync.overlaps(Path("/a/b"), Path("/a/c")), "overlaps() is wrong")
 

@@ -71,7 +71,8 @@ Strips exist at 2 m only. Mosaics come at 2 m (50 by 50 km subtiles) and as redu
 ## How this catalog stays current
 
 A daily job compares the ETags of the per-cell STAC catalogs in PGC's bucket with the last sync
-and rebuilds only what changed. Each collection's `updated` is when its index last changed.
+and rebuilds only what changed. Each collection's `updated` is when its index or another file hosted for it (such as its overview) last
+changed.
 See the [source repository's README](https://github.com/portolan-mirrors/pgc-dems#how-this-mirror-stays-current).
 
 ## Licence and acknowledgement

@@ -97,7 +97,8 @@ The limits all mosaics share are in the [project README](../README.md#uses-and-l
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/rema/mosaics/v2.0/32m.json) for this
 collection (1,523 items; the newest `published` date is 2022-10-19), by the
 method in the [project README](../README.md#provenance). A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml)
-rebuilds the cells PGC changes; this index last changed on 2026-12-25.
+rebuilds the cells PGC changes; this collection's index or another file hosted for it (such
+as its overview) last changed on 2026-12-25.
 
 ## Licence and citation
 

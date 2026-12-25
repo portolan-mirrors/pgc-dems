@@ -110,7 +110,8 @@ The limits all strips share are in the [project README](../README.md#uses-and-li
 Built from every item JSON under PGC's [static STAC catalog](https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/earthdem/strips/s2s041/2m.json) for this
 collection (4,730 items; the newest `published` date is 2022-04-15), by the
 method in the [project README](../README.md#provenance). A [daily job](https://github.com/portolan-mirrors/pgc-dems/blob/main/.github/workflows/sync.yml)
-rebuilds the cells PGC changes; this index last changed on 2026-12-25.
+rebuilds the cells PGC changes; this collection's index or another file hosted for it (such
+as its overview) last changed on 2026-12-25.
 
 ## Licence and citation
 

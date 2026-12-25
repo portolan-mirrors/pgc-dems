@@ -1257,7 +1257,8 @@ The limits all {c['kind']} share are in the [project README](../README.md#uses-a
 Built from every item JSON under PGC's [static STAC catalog]({c['upstream_json']}) for this
 collection ({n(st['rows'])} items; the newest `published` date is {st['newest_published']}), by the
 method in the [project README](../README.md#provenance). A [daily job]({REPO}/blob/main/.github/workflows/sync.yml)
-rebuilds the cells PGC changes; this index last changed on {st['synced'][:10]}.
+rebuilds the cells PGC changes; this collection's index or another file hosted for it (such
+as its overview) last changed on {st['synced'][:10]}.
 
 ## Licence and citation
 
@@ -1420,7 +1421,8 @@ Strips exist at 2 m only. Mosaics come at 2 m (50 by 50 km subtiles) and as redu
 ## How this catalog stays current
 
 A daily job compares the ETags of the per-cell STAC catalogs in PGC's bucket with the last sync
-and rebuilds only what changed. Each collection's `updated` is when its index last changed.
+and rebuilds only what changed. Each collection's `updated` is when its index or another file hosted for it (such as its overview) last
+changed.
 See the [source repository's README]({REPO}#how-this-mirror-stays-current).
 
 ## Licence and acknowledgement

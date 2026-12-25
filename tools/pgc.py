@@ -154,8 +154,14 @@ def overview_source(c: dict) -> str:
 
 # Thumbnail frames. Mosaic collections of one version share one overview, so
 # each resolution's thumbnail frames a different part of it: a detail for 2 m,
-# a region for 10 m, the whole domain for 32 m. (name, west, south, east, north)
+# a region for 10 m, most of the domain for 32 m. The whole domain spans every
+# longitude, and a 3:2 Web Mercator frame of the full width is mostly empty
+# mid-latitudes with the data in a strip along one edge, so 32 m frames the
+# largest sector that fills a 3:2 card. (name, west, south, east, north)
 THUMB_FOCUS = {
+    "arcticdem-mosaics-v4-1-32m": ("the Arctic from Alaska to Scandinavia", -170.0, 52.0, 40.0, 84.0),
+    "arcticdem-mosaics-v3-0-32m": ("the Arctic from Alaska to Scandinavia", -170.0, 52.0, 40.0, 84.0),
+    "rema-mosaics-v2-0-32m": ("West Antarctica and the Antarctic Peninsula", -150.0, -85.0, -30.0, -62.0),
     "arcticdem-mosaics-v4-1-2m": ("Svalbard", 9.0, 76.3, 34.0, 80.9),
     "arcticdem-mosaics-v4-1-10m": ("Greenland", -75.0, 59.0, -10.0, 84.0),
     "arcticdem-mosaics-v3-0-2m": ("Iceland", -25.0, 63.0, -13.0, 67.0),

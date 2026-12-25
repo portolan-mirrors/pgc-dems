@@ -91,7 +91,7 @@ $PY tools/build_index.py $W/items/<listing> $W/listing/<listing>.parquet \
 $PY tools/build_footprints.py $W/publish/<project>/<id>/index $W/publish/<project>/<id> $W/work/<id>
 # 3. Mosaic overviews, one per version, copied to its three collections.
 python3 tools/make_overview.py $B/<project>/mosaics/<version>/32m_dem_tiles.vrt \
-    $W/overview/out/<project>-<version>.tif $W/overview/<project>-<version> --zmax 3500   # 4500 for REMA
+    $W/overview/out/<project>-<version>.tif $W/overview/<project>-<version>
 # 4. Sync state, stats, catalog, thumbnails, catalog again.
 $PY tools/sync.py --state-from-listings $W/listing --data-dir $W/publish
 $PY tools/compute_stats.py $W/publish $W/work <synced, RFC 3339>

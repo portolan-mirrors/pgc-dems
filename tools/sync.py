@@ -278,8 +278,7 @@ def rebuild(cid: str, cells_now: dict[str, str], data: Path, work: Path, overvie
         if overviews:
             # The system python: make_overview.py needs the GDAL bindings.
             run("/usr/bin/python3", TOOLS / "make_overview.py",
-                BY_ID[overview_source(c)]["vrt"], ov, w / "overview",
-                "--zmax", "4500" if c["project"] == "rema" else "3500")
+                BY_ID[overview_source(c)]["vrt"], ov, w / "overview")
             uploads.append(ov)
         elif not ov.exists():
             download(f"{PUBLIC}/{rel}/overview.tif", ov)

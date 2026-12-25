@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a mosaic version's overview COG: shaded relief tinted by elevation.
 
-Usage: make_overview.py VRT_URL OUT.tif WORK_DIR [--res 640] [--zmax 3500]
+Usage: make_overview.py VRT_URL OUT.tif WORK_DIR [--res 640]
 
 WORK_DIR keeps the downsampled DEM (dem.tif), the slow step, so a rerun with
 another ramp reuses it. Delete it to read the VRT again.
@@ -14,7 +14,9 @@ touches full-resolution pixels.
 
 Steps, all with GDAL:
 1. Downsample the DEM to RES metres in its polar stereographic CRS.
-2. Hillshade it (multidirectional), and colour it with a cividis-like ramp.
+2. Hillshade it (multidirectional), and colour it with a hypsometric ramp
+   (no green) whose five stops are spaced evenly in log height between the 2nd and
+   99.5th percentiles of the land heights (dark blue at and below sea level).
 3. Multiply the two, add an alpha band from the DEM's nodata.
 4. Warp to Web Mercator at zoom 6 (2445.98 m), clipped to +-85.0511 deg, and
    write an 8-bit RGBA COG with internal overviews (DEFLATE, lossless) and
@@ -36,16 +38,36 @@ def run(*cmd):
     subprocess.run(cmd, check=True)
 
 
-def ramp(zmax: float) -> str:
-    # A neutral, colour-blind-safe ramp (after matplotlib's cividis): dark blue
-    # at sea level, grey in the middle, yellow at zmax. Heights are metres above
-    # the WGS84 ellipsoid, as the DEM stores them. No green, so ice is not read
-    # as vegetation.
-    stops = [(-100, (0, 34, 78)), (0, (0, 34, 78)), (0.25, (65, 77, 107)),
-             (0.5, (124, 123, 120)), (0.75, (188, 175, 111)), (1.0, (253, 234, 69))]
-    lines = []
-    for z, rgb in stops:
-        h = z if z <= 0 else z * zmax
+# A hypsometric ramp with no green, so ice is not read as vegetation: dark
+# blue at sea level, slate, tan, brown, then near-white on the highest
+# ground (the ice domes). cividis, used before, varies in lightness only, so
+# under the hillshade its upper half read as one flat yellow.
+RAMP = [(0, 34, 78), (96, 118, 130), (190, 172, 128), (139, 101, 70), (246, 246, 242)]
+# A linear 0 to zmax ramp left all but the ice sheets dark blue (most land
+# in the Arctic is below 500 m), and percentile stops painted the ice sheets
+# one flat yellow. The stops are spaced evenly in log height from the land's
+# 2nd percentile to its 99.5th, so lowlands, hills and ice domes each get a
+# share of the ramp.
+LOW_Q, HIGH_Q = 0.02, 0.995
+
+
+def height_stops(z: np.ndarray) -> list[float]:
+    """Heights for the five colour stops above sea level (metres above the
+    WGS84 ellipsoid, as the DEM stores them): geometric from the 2nd to the
+    99.5th percentile of the valid pixels above 0, kept strictly increasing."""
+    land = z[z > 0]
+    if not land.size:
+        return [1.0, 2.0, 3.0, 4.0, 5.0]
+    lo, hi = (max(float(v), 1.0) for v in np.quantile(land, [LOW_Q, HIGH_Q]))
+    hi = max(hi, lo * 2)
+    hs = [lo * (hi / lo) ** (i / 4) for i in range(5)]
+    return [round(h, 1) for h in hs]
+
+
+def ramp(heights: list[float]) -> str:
+    lines = [f"-100 {RAMP[0][0]} {RAMP[0][1]} {RAMP[0][2]}",
+             f"0 {RAMP[0][0]} {RAMP[0][1]} {RAMP[0][2]}"]
+    for h, rgb in zip(heights, RAMP):
         lines.append(f"{h} {rgb[0]} {rgb[1]} {rgb[2]}")
     lines.append("nv 0 0 0")
     return "\n".join(lines) + "\n"
@@ -57,7 +79,6 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("work", type=Path)
     ap.add_argument("--res", type=float, default=640.0)
-    ap.add_argument("--zmax", type=float, default=3500.0)
     a = ap.parse_args()
     for k, v in {"AWS_NO_SIGN_REQUEST": "YES", "AWS_REGION": "us-west-2",
                  "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_HTTP_MAX_RETRY": "8",
@@ -77,13 +98,15 @@ def main():
     shade = t / "shade.tif"
     run("gdaldem", "hillshade", "-q", "-multidirectional", "-z", "2", "-compute_edges",
         str(dem), str(shade))
-    (t / "ramp.txt").write_text(ramp(a.zmax))
-    tint = t / "tint.tif"
-    run("gdaldem", "color-relief", "-q", str(dem), str(t / "ramp.txt"), str(tint))
     d = gdal.Open(str(dem))
     z = d.GetRasterBand(1).ReadAsArray()
     valid = z != -9999
+    heights = height_stops(z[valid])
     del z
+    (t / "ramp.txt").write_text(ramp(heights))
+    print("ramp stops (m):", heights)
+    tint = t / "tint.tif"
+    run("gdaldem", "color-relief", "-q", str(dem), str(t / "ramp.txt"), str(tint))
     sds = gdal.Open(str(shade))
     s = sds.GetRasterBand(1).ReadAsArray().astype(np.float32)
     sds = None
